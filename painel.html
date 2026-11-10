@@ -920,7 +920,7 @@ body.suporte-on #botAlertBanner{top:36px}
     </div>
     <div class="tempo-item" onclick="abrirModalTempo()">
       <span style="font-size:18px">🛵</span>
-      <div><div class="tempo-label">Delivery</div><div class="tempo-val" id="tempoDelivery">40-60 min</div></div>
+      <div><div class="tempo-label" id="tempoDeliveryLbl">Delivery</div><div class="tempo-val" id="tempoDelivery">40-60 min</div></div>
       <span class="tempo-edit-icon">✏️</span>
     </div>
     <div class="tempo-item" onclick="abrirModalTempo()">
@@ -2818,6 +2818,7 @@ function atualizarStatusFb(id, status) {
   if (status === 'pronto') upd.prontoEm = firebase.firestore.FieldValue.serverTimestamp();
   // 'entregue' = saiu p/ entrega (botão "Enviar para entrega") → carimba saiuParaEntregaEm (≠ atribuidoEm).
   if (status === 'entregue') upd.saiuParaEntregaEm = firebase.firestore.FieldValue.serverTimestamp();
+  if (status === 'producao') Object.assign(upd, _carimboPrevisao(pedidos.find(x => x.id === id)));
   const prom = db.collection(`clientes/${slug}/pedidos`).doc(id).update(upd);
   // Aviso WhatsApp ao motoboy quando o pedido SAI para entrega (só após a gravação dar certo).
   // Failure-safe: NUNCA quebra o avanço do pedido (a notificação roda solta + tem try/catch próprio).
@@ -4477,6 +4478,9 @@ function _timerEntregaInfo(p) {
   else if (p.criadoEm && typeof p.criadoEm.toDate === 'function')   baseMs = p.criadoEm.toDate().getTime();
   else if (typeof p.ts === 'number')                                baseMs = p.ts;
   if (!baseMs) return null;
+  // Promessa gravada no pedido (previsão automática): o cronômetro conta até ela.
+  const pv = p.previsao;
+  if (pv && isFinite(pv.ate) && isFinite(pv.base)) return { limite: pv.base + pv.ate * 60000, base: baseMs, parado };
   // tempo de entrega (min) — reaproveita config.tempo_delivery / tempo_retirada
   let min;
   if (p.entrega === 'delivery') { const t = _parseTempo(config.tempo_delivery); min = t ? t.max : 45; }
@@ -4673,7 +4677,7 @@ function _autoMarcarAguardandoPix(ped) {
 async function _executarAutoAceite(p, tipoLog) {
   console.log(`[AUTO] Pedido #${p.id} aceito automaticamente`);
   try {
-    await db.collection(`clientes/${slug}/pedidos`).doc(p.id).update({ status: 'producao', autoAceito: true });
+    await db.collection(`clientes/${slug}/pedidos`).doc(p.id).update({ status: 'producao', autoAceito: true, ..._carimboPrevisao(p) });
     p.status = 'producao';
     p.autoAceito = true;
   } catch (e) {
@@ -5856,6 +5860,8 @@ async function salvarNotaFiscalPedido(p) {
 // ── IMPRESSÃO TÉRMICA 80mm ──
 // Hora prevista de entrega = hora do pedido + tempo configurado (usa o maior do range)
 function _horaPrevista(p) {
+  const pv = p && p.previsao;
+  if (pv && isFinite(pv.ate) && isFinite(pv.base)) return `Previsão de entrega: ${_hhmmDeMs(pv.base + pv.ate * 60000).replace('h', ':')}`;
   let tempoStr = config.tempo_local || '';
   if (p.entrega === 'delivery')      tempoStr = config.tempo_delivery || '';
   else if (p.entrega === 'retirada') tempoStr = config.tempo_retirada || '';
@@ -7788,6 +7794,9 @@ function salvarConfig() {
     ...(config.equipeAlertas !== undefined ? { equipeAlertas: config.equipeAlertas } : {}),
     // Frase do prêmio do jogo da cobrinha — jogo REMOVIDO em 08/10/2026; o campo fica preservado, sem tela.
     ...(config.premioJogo !== undefined ? { premioJogo: config.premioJogo } : {}),
+    // Previsão automática do delivery: o ajuste (modal de tempo) e o valor publicado pelo painel.
+    ...(config.tempoAutoCfg !== undefined ? { tempoAutoCfg: config.tempoAutoCfg } : {}),
+    ...(config.tempoAuto !== undefined ? { tempoAuto: config.tempoAuto } : {}),
   };
   saveConfig();
   // PIN do App Garçom (se preenchido) -> salvo server-side em doc privado
@@ -9813,6 +9822,248 @@ function modosAtivos(cfg) {
   };
 }
 
+// ── Previsão automática do delivery (pela fila da cozinha) ──
+// Medido em 488 deliveries da noite de 09/10 a 07/11/2026, só pedidos feitos a partir das 19h
+// (antes disso o pedido fica parado esperando a produção começar): 8 de cada 10 saíram da loja em
+//   BASE + PASSO × (pedidos de delivery/retirada que entraram antes e ainda não ficaram prontos).
+// · Mesa NÃO entra na fila: o "pronto" da mesa só é marcado quando o cliente fecha a conta, e a
+//   calibração foi feita sem ela. Contar aqui seria contar duas vezes.
+// · Acima de JOELHO pedidos o passo cai pela metade: nos casos de 07/11 com 15 a 18 na fila a conta
+//   reta dava 90–103 min para quem esperou 68–90.
+// · Só vale a partir de aPartirDe: o almoço tem 37 pedidos e fila máxima 3, não há o que calibrar.
+// · A conta mede até SAIR da loja; o trajeto soma por fora (distância a 25 km/h, ou trajetoMin
+//   quando a distância não é conhecida, como no cardápio antes de geocodificar).
+// · Retirada e no local continuam no tempo manual: 42 retiradas medidas é pouco para uma fórmula.
+// Quem calcula é o painel (só ele vê os pedidos) e publica em config/loja.tempoAuto — o cardápio lê
+// de lá. Publicação velha (painel fechado há mais de validadeMin) volta para o tempo manual.
+// ⚠️ TEMPO_AUTO_PADRAO, tempoAutoCfg, _hhmmParaMin, _minDoDiaSP e tempoDeliveryAgora têm cópia
+// idêntica no cardapio.html — testes/previsao-tempo.js confere que as duas dão o mesmo resultado.
+const TEMPO_AUTO_PADRAO = {
+  ativo: false, base: 27, passo: 4.2, joelho: 10, teto: 90,
+  inicioProducao: '19:00', aPartirDe: '16:00', trajetoMin: 5, validadeMin: 10,
+};
+function _hhmmParaMin(s) {
+  const m = String(s == null ? '' : s).match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  return (+m[1]) * 60 + (+m[2]);
+}
+function tempoAutoCfg(cfgLoja) {
+  const c = (cfgLoja && cfgLoja.tempoAutoCfg) || {};
+  const o = Object.assign({}, TEMPO_AUTO_PADRAO);
+  Object.keys(TEMPO_AUTO_PADRAO).forEach(k => {
+    if (k === 'ativo') return;
+    const v = c[k];
+    if (v === undefined || v === null || v === '') return;
+    if (typeof TEMPO_AUTO_PADRAO[k] === 'number') { const n = Number(v); if (isFinite(n) && n >= 0) o[k] = n; }
+    else if (_hhmmParaMin(v) != null) o[k] = String(v);
+  });
+  o.ativo = c.ativo === true;
+  return o;
+}
+function _minDoDiaSP(ms) {
+  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const v = (t) => Number((partes.find(x => x.type === t) || {}).value);
+  return v('hour') * 60 + v('minute');
+}
+function _hhmmDeMs(ms) {
+  const m = _minDoDiaSP(ms);
+  return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0');
+}
+function previsaoDelivery(fila, agoraMin, cfg, km) {
+  const c = cfg || TEMPO_AUTO_PADRAO;
+  const f = Math.max(0, Math.floor(Number(fila) || 0));
+  const ini = _hhmmParaMin(c.inicioProducao);
+  const espera = ini == null ? 0 : Math.max(0, ini - agoraMin);
+  const passos = Math.min(f, c.joelho) * c.passo + Math.max(0, f - c.joelho) * c.passo / 2;
+  const kmN = Number(km);
+  const trajeto = (km != null && isFinite(kmN) && kmN > 0) ? Math.max(2, Math.round(kmN / 25 * 60)) : c.trajetoMin;
+  const total = Math.round(espera + c.base + passos + trajeto);
+  const de = Math.floor(total / 5) * 5;
+  return { total, de, ate: de + 10, fila: f, espera, trajeto, acimaDoTeto: total > c.teto };
+}
+function tempoDeliveryAgora(cfgLoja, agoraMs) {
+  const cfg = cfgLoja || {};
+  const manual = cfg.tempo_delivery || '40-60 min';
+  const c = tempoAutoCfg(cfg);
+  const pub = cfg.tempoAuto;
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  const vale = c.ativo && !!pub && typeof pub.calculadoEm === 'number'
+    && agoraMs - pub.calculadoEm <= c.validadeMin * 60000
+    && pub.calculadoEm - agoraMs <= 2 * 60000
+    && (aPartir == null || _minDoDiaSP(agoraMs) >= aPartir)
+    && isFinite(pub.de) && isFinite(pub.ate) && pub.ate > pub.de;
+  if (!vale) {
+    const m = String(manual).match(/(\d+)\D+(\d+)/);
+    return { texto: manual, auto: false, de: m ? +m[1] : null, ate: m ? +m[2] : null };
+  }
+  return { texto: `${pub.de}-${pub.ate} min`, auto: true, de: pub.de, ate: pub.ate,
+           fila: pub.fila, acimaDoTeto: pub.acimaDoTeto === true };
+}
+
+// Pedidos na frente na cozinha: delivery/retirada em análise ou produção. Pedido parado há mais de
+// 4 h (esquecido em produção de outro dia) não entra — senão a fila nunca zera.
+function filaCozinha(lista, agoraMs, opcoes) {
+  const o = opcoes || {};
+  const JANELA_MS = 4 * 3600000;
+  return (lista || []).filter(p => {
+    if (!p || p.agendado) return false;
+    if (o.ignorarId != null && String(p.id) === String(o.ignorarId)) return false;
+    if (p.entrega !== 'delivery' && p.entrega !== 'retirada') return false;
+    if (p.mesa || p.tipo === 'mesa' || p.origem === 'salao') return false;
+    if (!['novo', 'confirmado', 'producao'].includes(p.status)) return false;
+    const ts = Number(p.ts);
+    if (!isFinite(ts) || agoraMs - ts > JANELA_MS || ts - agoraMs > 60000) return false;
+    if (o.antesDe != null && !(ts < o.antesDe)) return false;
+    return true;
+  }).length;
+}
+
+// Previsão de UM pedido (mensagem de confirmado, comanda, cronômetro). Se o cardápio já gravou a
+// promessa feita ao cliente (p.previsao), é ela que vale. Sem ela, calcula agora.
+// null = não há previsão automática a dar (automático desligado, almoço, mesa/no local).
+function previsaoDoPedido(p, lista, agoraMs, cfgLoja) {
+  if (!p) return null;
+  const pv = p.previsao;
+  if (pv && isFinite(pv.de) && isFinite(pv.ate) && isFinite(pv.base)) return pv;
+  const c = tempoAutoCfg(cfgLoja);
+  if (!c.ativo) return null;
+  if (p.mesa || p.tipo === 'mesa' || p.origem === 'salao') return null;
+  const agoraMin = _minDoDiaSP(agoraMs);
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  if (aPartir != null && agoraMin < aPartir) return null;
+  if (p.entrega === 'delivery') {
+    const fila = filaCozinha(lista, agoraMs, { ignorarId: p.id, antesDe: Number(p.ts) || agoraMs });
+    const r = previsaoDelivery(fila, agoraMin, c, p.geoDistLojaKm);
+    return { de: r.de, ate: r.ate, base: agoraMs, auto: true, fila };
+  }
+  if (p.entrega === 'retirada') {
+    const m = String((cfgLoja || {}).tempo_retirada || '').match(/(\d+)\D+(\d+)/);
+    if (!m) return null;
+    const ini = _hhmmParaMin(c.inicioProducao);
+    const espera = ini == null ? 0 : Math.max(0, ini - agoraMin);
+    return { de: +m[1] + espera, ate: +m[2] + espera, base: agoraMs, auto: false };
+  }
+  return null;
+}
+
+// Linhas que entram na mensagem de "Pedido confirmado", logo abaixo do texto do modelo.
+// A quantidade na frente só vai no delivery: a retirada é adiantada quando o balcão enche,
+// então "6 na frente" assustaria quem vai ser atendido antes deles.
+function linhasPrevisaoMsg(p, pv, filaNaFrente) {
+  if (!p || !pv || !isFinite(pv.base)) return '';
+  const de = _hhmmDeMs(pv.base + pv.de * 60000), ate = _hhmmDeMs(pv.base + pv.ate * 60000);
+  const L = [];
+  if (p.entrega === 'delivery') L.push(`⏱️ Previsão de entrega: entre ${de} e ${ate}`);
+  else if (p.entrega === 'retirada') L.push(`⏱️ Pronto para retirar: entre ${de} e ${ate}`);
+  else return '';
+  if (p.entrega === 'delivery' && filaNaFrente != null) {
+    L.push(filaNaFrente === 0
+      ? '👨‍🍳 Cozinha tranquila agora: seu pedido entra direto.'
+      : `👨‍🍳 Na frente do seu: ${filaNaFrente} ${filaNaFrente === 1 ? 'pedido' : 'pedidos'} na cozinha.`);
+  }
+  return L.join('\n');
+}
+
+// O que o painel mostra e publica AGORA. Calcula direto dos pedidos (não espera a própria publicação).
+function _tempoAutoCalcular(agoraMs) {
+  const c = tempoAutoCfg(config);
+  if (!c.ativo) return null;
+  const agoraMin = _minDoDiaSP(agoraMs);
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  if (aPartir != null && agoraMin < aPartir) return null;
+  return previsaoDelivery(filaCozinha(pedidos, agoraMs), agoraMin, c);
+}
+function _tempoDeliveryPainel(agoraMs) {
+  const r = _tempoAutoCalcular(agoraMs);
+  if (!r) return { texto: config.tempo_delivery || '40-60 min', auto: false };
+  return { texto: `${r.de}-${r.ate} min`, auto: true, fila: r.fila, acimaDoTeto: r.acimaDoTeto, total: r.total };
+}
+
+// Publica em config/loja.tempoAuto. Só grava quando a faixa ou a fila mudam, ou a cada 4 min (para o
+// cardápio saber que o painel continua aberto). Vários painéis abertos gravam o mesmo valor — ok.
+let _taUlt = null, _taAvisouTeto = false;
+function _tempoAutoPublicar() {
+  if (!slug || typeof db === 'undefined') return;
+  const agora = Date.now();
+  let r = null;
+  try { r = _tempoAutoCalcular(agora); } catch (e) { console.warn('[tempoAuto]', e); }
+  atualizarTempoStrip();
+  if (!r) { _taAvisouTeto = false; return; }
+  if (r.acimaDoTeto && !_taAvisouTeto) {
+    _taAvisouTeto = true;
+    notify(`⏱️ Delivery previsto em ${r.total} min — acima do seu teto de ${tempoAutoCfg(config).teto} min (${r.fila} pedidos na cozinha).`, 'error');
+  } else if (!r.acimaDoTeto) {
+    _taAvisouTeto = false;
+  }
+  const chave = [r.de, r.ate, r.fila, r.acimaDoTeto].join('|');
+  if (_taUlt && _taUlt.chave === chave && agora - _taUlt.em < 4 * 60000) return;
+  const pub = { de: r.de, ate: r.ate, fila: r.fila, total: r.total, acimaDoTeto: r.acimaDoTeto, calculadoEm: agora };
+  _taUlt = { chave, em: agora };
+  config.tempoAuto = pub;   // espelha em memória → saveConfig/salvarConfig (set total) não volta um valor velho
+  db.doc(`clientes/${slug}/config/loja`).set({ tempoAuto: pub }, { merge: true })
+    .catch(e => { console.warn('[tempoAuto] não publiquei:', e && e.message); _taUlt = null; });
+}
+setInterval(_tempoAutoPublicar, 60000);
+
+// Grava no pedido a previsão que vai na mensagem de confirmado: comanda e cronômetro passam a usar a
+// MESMA promessa. Só com o automático ligado e se o pedido ainda não tem uma (a do cardápio vale).
+function _carimboPrevisao(p) {
+  if (!p || p.previsao) return {};
+  let pv = null;
+  try { pv = previsaoDoPedido(p, pedidos, Date.now(), config); } catch (e) { pv = null; }
+  if (!pv) return {};
+  p.previsao = pv;
+  return { previsao: pv };
+}
+
+function _htmlTempoAuto() {
+  const on = _tv.auto_ativo === true;
+  const agora = Date.now();
+  const cfgPrev = Object.assign(tempoAutoCfg(config), { teto: _tv.auto_teto, inicioProducao: _tv.auto_inicio });
+  const agoraMin = _minDoDiaSP(agora);
+  const aPartir = _hhmmParaMin(cfgPrev.aPartirDe);
+  let agoraTxt;
+  if (aPartir != null && agoraMin < aPartir) {
+    agoraTxt = `Começa a valer às ${cfgPrev.aPartirDe.replace(':', 'h')}. Antes disso (almoço) o cardápio usa o mínimo e o máximo abaixo.`;
+  } else {
+    const r = previsaoDelivery(filaCozinha(pedidos, agora), agoraMin, cfgPrev);
+    agoraTxt = `Agora: <b style="color:var(--text)">${r.fila} ${r.fila === 1 ? 'pedido' : 'pedidos'} na cozinha → ${r.de}-${r.ate} min</b>`
+      + (r.acimaDoTeto ? ' <span style="color:#ef4444">· acima do teto</span>' : '');
+  }
+  return `
+    <div style="margin:10px 0 4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg4)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div>
+          <div style="font-size:12px;font-weight:700">⏱️ Calcular pela fila da cozinha</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">À noite. ${String(cfgPrev.base).replace('.', ',')} min + ${String(cfgPrev.passo).replace('.', ',')} min por pedido na cozinha + trajeto. Medido nos seus pedidos.</div>
+        </div>
+        <label class="toggle-switch" style="flex-shrink:0">
+          <input type="checkbox" ${on ? 'checked' : ''} onchange="_tv.auto_ativo=this.checked;_renderModalTempo()">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      ${on ? `
+      <div class="tm-row" style="margin-top:10px">
+        <div class="tm-field">
+          <div class="tm-field-lbl">Me avisar acima de</div>
+          <div class="tm-spinner">
+            <button class="tm-spin-btn" onclick="_tv.auto_teto=Math.max(40,_tv.auto_teto-5);_renderModalTempo()">−</button>
+            <div class="tm-spin-val">${_tv.auto_teto}</div>
+            <button class="tm-spin-btn" onclick="_tv.auto_teto=Math.min(180,_tv.auto_teto+5);_renderModalTempo()">+</button>
+          </div>
+          <div class="tm-spin-unit">Minutos</div>
+        </div>
+        <div class="tm-field">
+          <div class="tm-field-lbl">Cozinha começa às</div>
+          <input type="time" id="tmAutoInicio" class="fi" value="${_tv.auto_inicio}" style="width:100%;text-align:center"
+            onchange="if(_hhmmParaMin(this.value)!=null){_tv.auto_inicio=this.value;_renderModalTempo()}">
+          <div class="tm-spin-unit">Pedido antes disso conta a partir daí</div>
+        </div>
+      </div>
+      <div style="font-size:12px;margin-top:8px;color:var(--text2)">${agoraTxt}</div>` : ''}
+    </div>`;
+}
+
 function atualizarTempoStrip() {
   const on = modosAtivos();
   const pinta = (id, txt, ligado) => {
@@ -9821,7 +10072,12 @@ function atualizarTempoStrip() {
     el.textContent = ligado ? txt : 'desligado';
     el.style.opacity = ligado ? '' : '.45';
   };
-  pinta('tempoDelivery', config.tempo_delivery || '40-60 min', on.delivery);
+  const td = _tempoDeliveryPainel(Date.now());
+  pinta('tempoDelivery', td.texto, on.delivery);
+  const elD = document.getElementById('tempoDelivery');
+  if (elD) elD.style.color = (on.delivery && td.auto && td.acimaDoTeto) ? '#ef4444' : '';
+  const lblD = document.getElementById('tempoDeliveryLbl');
+  if (lblD) lblD.textContent = (on.delivery && td.auto) ? `Delivery · auto · ${td.fila} na cozinha` : 'Delivery';
   pinta('tempoRetirada', config.tempo_retirada || '20-30 min', on.retirada);
   pinta('tempoLocal',    config.tempo_local    || '15-20 min', on.local);
 }
@@ -9844,6 +10100,8 @@ function abrirModalTempo() {
     local_min:    l.min, local_max:    l.max,
     on_delivery: on.delivery, on_retirada: on.retirada, on_local: on.local,
   };
+  const ta = tempoAutoCfg(config);
+  _tv.auto_ativo = ta.ativo; _tv.auto_teto = ta.teto; _tv.auto_inicio = ta.inicioProducao;
   _renderModalTempo();
   document.getElementById('tmOverlay').classList.add('show');
 }
@@ -9879,6 +10137,8 @@ function _renderModalTempo() {
           <span class="toggle-slider"></span>
         </label>
       </div>
+      ${on && s.key === 'delivery' ? _htmlTempoAuto() : ''}
+      ${on && s.key === 'delivery' && _tv.auto_ativo ? `<div style="font-size:11px;color:var(--text2);margin:8px 2px 0">Mínimo e máximo abaixo valem no almoço e quando nenhum painel está aberto.</div>` : ''}
       ${on ? `<div class="tm-row">
         ${['min','max'].map(t => `
           <div class="tm-field">
@@ -9916,7 +10176,11 @@ function salvarModalTempo() {
   config.tempo_retirada = `${_tv.retirada_min}-${_tv.retirada_max} min`;
   config.tempo_local    = `${_tv.local_min}-${_tv.local_max} min`;
   config.modos = { delivery: _tv.on_delivery !== false, retirada: _tv.on_retirada !== false, local: _tv.on_local !== false };
+  config.tempoAutoCfg = Object.assign({}, config.tempoAutoCfg || {},
+    { ativo: _tv.auto_ativo === true, teto: _tv.auto_teto, inicioProducao: _tv.auto_inicio });
   saveConfig();
+  _taUlt = null; _taAvisouTeto = false;
+  _tempoAutoPublicar();
   atualizarTempoStrip();
   fecharModalTempo();
   const desligados = Object.entries(config.modos).filter(([, v]) => !v).length;
@@ -11958,6 +12222,7 @@ function iniciarListenersFirestore() {
     _pedidosAnt = [...pedidos];
     pedidos = snap.docs.map(d => _pedidoLido(d.data({ serverTimestamps: 'estimate' })));
     pedidos.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    try { _tempoAutoPublicar(); } catch (e) { console.warn('[tempoAuto]', e); }
     // Histórico do Anota dos clientes de hoje e de quem está no Kanban ("Nº pedido"
     // das comandas). O cache segura: cada telefone é buscado uma vez por sessão.
     const _hojeAnota = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -13675,6 +13940,14 @@ function _buildNotifMsg(template, p, key) {
     .replace(/\{itens\}/gi, itens);
   // Na confirmacao do pedido, anexa o resumo completo logo abaixo (mesma mensagem, nao envia duas).
   if (key === 'confirmado') {
+    try {
+      const agora = Date.now();
+      const pv = previsaoDoPedido(p, pedidos, agora, config);
+      const naFrente = (pv && p.entrega === 'delivery')
+        ? filaCozinha(pedidos, agora, { ignorarId: p.id, antesDe: Number(p.ts) || agora }) : null;
+      const lp = linhasPrevisaoMsg(p, pv, naFrente);
+      if (lp) msg += '\n\n' + lp;
+    } catch (e) { console.warn('[notif] previsão falhou:', e); }
     try { msg += '\n\n' + montarResumoPedido(p); } catch (e) { console.warn('[notif] resumo falhou:', e); }
   }
   // No cancelamento, anexa o motivo logo abaixo da mensagem do template.

@@ -956,6 +956,8 @@ function carregarDadosPainel() {
     CONFIG.tempo_delivery  = cfg.tempo_delivery  || '40-60 min';
     CONFIG.tempo_retirada  = cfg.tempo_retirada  || '20-30 min';
     CONFIG.tempo_local     = cfg.tempo_local     || '15-20 min';
+    CONFIG.tempoAutoCfg    = cfg.tempoAutoCfg    || null;   // previsão automática: ajuste do dono
+    CONFIG.tempoAuto       = cfg.tempoAuto       || null;   // previsão automática: valor publicado pelo painel
     CONFIG.pedidoMinimo    = cfg.pedidoMinimo    || 0;
     CONFIG.destaque        = cfg.destaque        || null;
     // Posição da loja: o GPS do cliente a mais de GPS_RAIO_LOJA_KM dela é descartado (pedido feito de longe).
@@ -1073,6 +1075,83 @@ function carregarDadosPainel() {
     CAT_ORDER.sort((a, b) => a.localeCompare(b, 'pt'));
     buildCatalogo();
   }, () => {});
+}
+
+// ── Previsão automática do delivery ──
+// O painel calcula pela fila da cozinha e publica em config/loja.tempoAuto (ver painel.html,
+// "Previsão automática do delivery"). Aqui só se LÊ. Funções abaixo: cópia idêntica do painel.
+const TEMPO_AUTO_PADRAO = {
+  ativo: false, base: 27, passo: 4.2, joelho: 10, teto: 90,
+  inicioProducao: '19:00', aPartirDe: '16:00', trajetoMin: 5, validadeMin: 10,
+};
+function _hhmmParaMin(s) {
+  const m = String(s == null ? '' : s).match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  return (+m[1]) * 60 + (+m[2]);
+}
+function tempoAutoCfg(cfgLoja) {
+  const c = (cfgLoja && cfgLoja.tempoAutoCfg) || {};
+  const o = Object.assign({}, TEMPO_AUTO_PADRAO);
+  Object.keys(TEMPO_AUTO_PADRAO).forEach(k => {
+    if (k === 'ativo') return;
+    const v = c[k];
+    if (v === undefined || v === null || v === '') return;
+    if (typeof TEMPO_AUTO_PADRAO[k] === 'number') { const n = Number(v); if (isFinite(n) && n >= 0) o[k] = n; }
+    else if (_hhmmParaMin(v) != null) o[k] = String(v);
+  });
+  o.ativo = c.ativo === true;
+  return o;
+}
+function _minDoDiaSP(ms) {
+  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const v = (t) => Number((partes.find(x => x.type === t) || {}).value);
+  return v('hour') * 60 + v('minute');
+}
+function tempoDeliveryAgora(cfgLoja, agoraMs) {
+  const cfg = cfgLoja || {};
+  const manual = cfg.tempo_delivery || '40-60 min';
+  const c = tempoAutoCfg(cfg);
+  const pub = cfg.tempoAuto;
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  const vale = c.ativo && !!pub && typeof pub.calculadoEm === 'number'
+    && agoraMs - pub.calculadoEm <= c.validadeMin * 60000
+    && pub.calculadoEm - agoraMs <= 2 * 60000
+    && (aPartir == null || _minDoDiaSP(agoraMs) >= aPartir)
+    && isFinite(pub.de) && isFinite(pub.ate) && pub.ate > pub.de;
+  if (!vale) {
+    const m = String(manual).match(/(\d+)\D+(\d+)/);
+    return { texto: manual, auto: false, de: m ? +m[1] : null, ate: m ? +m[2] : null };
+  }
+  return { texto: `${pub.de}-${pub.ate} min`, auto: true, de: pub.de, ate: pub.ate,
+           fila: pub.fila, acimaDoTeto: pub.acimaDoTeto === true };
+}
+
+// Promessa gravada no pedido na hora em que o cliente vê o tempo: o painel usa a MESMA na mensagem
+// de confirmado, na comanda e no cronômetro. Só com o automático ligado (sem ele nada muda).
+// Mesa/no local não leva: não há mensagem de confirmado nem cronômetro para mesa.
+function _previsaoParaGravar(tipo, agoraMs) {
+  const c = tempoAutoCfg(CONFIG);
+  if (!c.ativo || (tipo !== 'delivery' && tipo !== 'retirada')) return null;
+  const agoraMin = _minDoDiaSP(agoraMs);
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  const noite = aPartir == null || agoraMin >= aPartir;
+  let de, ate, auto = false, fila;
+  if (tipo === 'delivery') {
+    const t = tempoDeliveryAgora(CONFIG, agoraMs);
+    de = t.de; ate = t.ate; auto = t.auto; fila = t.fila;
+  } else {
+    const m = String(CONFIG.tempo_retirada || '').match(/(\d+)\D+(\d+)/);
+    if (m) { de = +m[1]; ate = +m[2]; }
+  }
+  if (!isFinite(de) || !isFinite(ate) || de == null || ate == null) return null;
+  // Tempo manual (retirada, ou delivery sem publicação válida) à noite: soma a espera até a
+  // cozinha começar. O automático já vem com ela dentro.
+  if (!auto && noite) {
+    const ini = _hhmmParaMin(c.inicioProducao);
+    const espera = ini == null ? 0 : Math.max(0, ini - agoraMin);
+    de += espera; ate += espera;
+  }
+  return { de, ate, base: agoraMs, auto, ...(auto && fila != null ? { fila } : {}) };
 }
 
 const CARDAPIO   = [];
@@ -2445,6 +2524,7 @@ function finalizarPedido() {
           // buraco como se fosse outra coisa. NÃO confundir com `entrega` (delivery/
           // retirada/local), que é o TIPO DE VENDA e sempre esteve correto.
           origem: 'cardapio',
+          ...(() => { const pv = sessionStorage.getItem('mesaAtiva') ? null : _previsaoParaGravar(tipoEntrega, Date.now()); return pv ? { previsao: pv } : {}; })(),
           ...(sessionStorage.getItem('mesaAtiva') ? { mesa: sessionStorage.getItem('mesaAtiva') } : {}),
           // GPS do cliente (opcional) — campos próprios, separados dos geo* da geocodificação.
           ...(tipoEntrega === 'delivery' && _gpsEntrega ? {
@@ -2549,7 +2629,10 @@ function renderStepSucesso(el) {
   if (ultimoPedido?.pagamento === 'pix') { renderStepPix(el); return; }
   const pedido = ultimoPedido || {};
   const tipo = pedido.entrega || tipoEntrega;
-  const tempoLabel = tipo === 'delivery'
+  const pv = pedido.previsao;
+  const tempoLabel = (pv && isFinite(pv.de) && isFinite(pv.ate) && tipo !== 'local')
+    ? `${pv.de}-${pv.ate} min ${tipo === 'delivery' ? '🛵' : '🏠'}`
+    : tipo === 'delivery'
     ? `${CONFIG.tempo_delivery} 🛵`
     : tipo === 'local'
     ? `${CONFIG.tempo_local} 🍽️`
@@ -2565,6 +2648,7 @@ function renderStepSucesso(el) {
         Aguarde a confirmação — em breve entraremos em contato, <strong>${clienteData?.nome?.split(' ')[0]||'cliente'}!</strong><br><br>
         Tipo: <strong>${tipoLabel}</strong><br>
         Tempo estimado: <strong>${tempoLabel}</strong>
+        ${pv && pv.auto && isFinite(pv.fila) ? `<br><span style="font-size:.85em;opacity:.8">Calculado agora pela fila da cozinha: ${pv.fila === 0 ? 'cozinha tranquila' : pv.fila + (pv.fila === 1 ? ' pedido' : ' pedidos') + ' na frente'}.</span>` : ''}
       </div>
       <button class="btn-main" onclick="closeCart();openMeusPedidos()" style="margin-top:1.5rem">📋 Acompanhar meu pedido</button>
       <button class="btn-secondary" onclick="closeCart()">Fazer novo pedido</button>
