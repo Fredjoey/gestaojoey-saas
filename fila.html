@@ -10,7 +10,8 @@
 <!--
   QUADRO DA FILA — a página que o cliente abre pelo link da mensagem de "Pedido confirmado" (/fila?k=<código>).
   SÓ QUEM FEZ PEDIDO VÊ (Fred, 10/11): sem código válido a página não mostra fila nenhuma.
-    acompanhar/{código}  → { pedidoId, chave, expiraEm }   (o painel cria ao confirmar o pedido; vence em 6 h)
+    acompanhar/{código}  → { pedidoId, chave, expiraEm }   (o painel cria ao confirmar; acaba 20 min depois de o
+                            pedido sair, 5 min depois da retirada, na hora se cancelar; teto 3 h — painel.expiraLinkFila)
     filaAoVivo/{chave}   → { calculadoEm, pedidos: { <nº>: { st, naFrente?, chegaEm?, pronto?, ret? } } }
   As regras só deixam LER pelo id exato, nunca listar: sem o código não há como achar a chave do dia.
   st: R recebido · C na cozinha · P pronto · S saiu. Nome, itens e motoboy NUNCA vêm para cá.
@@ -217,30 +218,38 @@ function semLink(titulo, texto) {
   var k = String(new URLSearchParams(location.search).get('k') || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 40);
   if (k.length < 10) { semLink('Para acompanhar a fila, faça seu pedido', 'Depois de confirmado, você recebe no WhatsApp o link para acompanhar o seu pedido aqui.'); return; }
 
+  var encerrado = function () { semLink('Acompanhamento encerrado 🍔', 'O link vale enquanto o pedido está em andamento. Se ele já chegou, bom apetite!'); };
+  var ouvindoQuadro = null, timer = null;
   var abrir = function (tentativa) {
-    fs.doc(base + 'acompanhar/' + k).get().then(function (s) {
+    var primeira = true;
+    // onSnapshot (não get): o painel ENCURTA o link quando o pedido sai — a página precisa ver na hora.
+    fs.doc(base + 'acompanhar/' + k).onSnapshot(function (s) {
       var d = s.exists ? (s.data() || {}) : null;
       var v = linkValido(d, Date.now());
-      if (v === 'invalido' && tentativa < 2) { setTimeout(function () { abrir(tentativa + 1); }, 2500); return; }   // link recém-criado
+      if (v === 'invalido' && primeira && tentativa < 2) { setTimeout(function () { abrir(tentativa + 1); }, 2500); primeira = false; return; }
+      primeira = false;
       if (v === 'invalido') { semLink('Link não encontrado', 'Confira se o link está completo, ou faça um novo pedido pelo cardápio.'); return; }
-      if (v === 'expirado') { semLink('Este link já expirou', 'O acompanhamento vale por 6 horas depois do pedido. Para pedir de novo, é só abrir o cardápio.'); return; }
+      if (v === 'expirado') { if (ouvindoQuadro) { ouvindoQuadro(); ouvindoQuadro = null; } encerrado(); return; }
       pid = d.pedidoId; tem = true;
       document.title = 'Pedido #' + pid + ' · Fila da cozinha';
-      fs.doc(base + 'filaAoVivo/' + d.chave).onSnapshot(function (q) {
-        quadro = q.exists ? (q.data() || null) : null;
-        desenhar();
-      }, function (err) { console.warn('[fila]', err && err.message); quadro = null; desenhar(); });
-      setInterval(function () {   // venceu com a página aberta
-        if (!(Number(d.expiraEm) > Date.now())) semLink('Este link já expirou', 'O acompanhamento vale por 6 horas depois do pedido.');
+      if (!ouvindoQuadro) {
+        ouvindoQuadro = fs.doc(base + 'filaAoVivo/' + d.chave).onSnapshot(function (q) {
+          quadro = q.exists ? (q.data() || null) : null;
+          desenhar();
+        }, function (err) { console.warn('[fila]', err && err.message); quadro = null; desenhar(); });
+      }
+      if (timer) clearInterval(timer);
+      timer = setInterval(function () {   // venceu com a página aberta
+        if (!(Number(d.expiraEm) > Date.now())) { clearInterval(timer); if (ouvindoQuadro) { ouvindoQuadro(); ouvindoQuadro = null; } encerrado(); }
         else desenhar();
       }, 30000);
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) desenhar(); });
       desenhar();
-    }).catch(function (err) {
+    }, function (err) {
       console.warn('[fila]', err && err.message);
       semLink('Não consegui abrir a fila agora', 'Tente de novo em instantes.');
     });
   };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) desenhar(); });
   abrir(0);
 })();
 </script>

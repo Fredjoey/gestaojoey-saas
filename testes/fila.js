@@ -89,6 +89,19 @@ ok('doc sem chave', F.linkValido({ pedidoId: '1', expiraEm: T + 1 }, T), 'invali
 ok('chave curta demais', F.linkValido(Object.assign({}, lk, { chave: 'abc' }), T), 'invalido');
 ok('página sem ?k= não abre fila (não lê quadro nenhum)', /if \(k\.length < 10\) \{ semLink\(/.test(FL), true);
 ok('página não aceita mais ?p=', /get\('p'\)/.test(FL), false);
+ok('página escuta o link (encurta na hora)', /acompanhar\/' \+ k\)\.onSnapshot/.test(FL), true);
+
+console.log('\n=== 4) quando o link acaba ===');
+vm.runInContext('var' + PN.slice(PN.indexOf('const LINK_FILA = {') + 5, PN.indexOf('};', PN.indexOf('const LINK_FILA = {')) + 2), P);
+vm.runInContext(funcao(PN, 'expiraLinkFila'), P);
+const t0 = SP('2026-11-11T19:00:00'), min = (x) => x == null ? null : Math.round((x - t0) / 60000);
+const pd = (o) => Object.assign({ id: '1', entrega: 'delivery', status: 'producao', ts: t0 }, o);
+ok('em preparo: teto de 3 h', min(P.expiraLinkFila(pd(), t0 + 30 * 60000)), 180);
+ok('delivery saiu 19h40: acaba 20h00', min(P.expiraLinkFila(pd({ status: 'entregue', saiuParaEntregaEm: { toMillis: () => t0 + 40 * 60000 } }), t0 + 41 * 60000)), 60);
+ok('retirada pronta 19h30, sem baixa: acaba 20h30', min(P.expiraLinkFila(pd({ entrega: 'retirada', status: 'pronto', prontoEm: t0 + 30 * 60000 }), t0 + 31 * 60000)), 90);
+ok('retirada entregue às 19h45: acaba 19h50', min(P.expiraLinkFila(pd({ entrega: 'retirada', status: 'entregue' }), t0 + 45 * 60000)), 50);
+ok('cancelado às 19h10: acaba na hora', min(P.expiraLinkFila(pd({ status: 'cancelado', canceladoEm: t0 + 10 * 60000 }), t0 + 11 * 60000)), 10);
+ok('saiu depois do teto: fica no teto', min(P.expiraLinkFila(pd({ saiuParaEntregaEm: t0 + 179 * 60000 }), t0 + 179 * 60000)), 180);
 
 console.log(`\n${total - falhas}/${total} ok${falhas ? ` — ${falhas} FALHA(S)` : ''}`);
 process.exit(falhas ? 1 : 0);

@@ -10050,7 +10050,25 @@ function estadoNoQuadro(p, agoraMs) {
 // troca todo dia de serviço) mora em config/filaSecreta (só equipe). Cada pedido confirmado ganha um código
 // (acompanhar/{código} → { pedidoId, chave, expiraEm }) que vai no link da mensagem. As regras deixam ler
 // acompanhar/ e filaAoVivo/ só pelo id exato (get), nunca listar: sem o código, não há como achar a chave.
-const LINK_FILA_HORAS = 6;
+// O link acaba quando o pedido acaba (Fred, 10/11: "o cliente recebe o pedido e continua visualizando"):
+// delivery 20 min depois de sair; retirada 5 min depois de entregue (sem baixa: 60 min depois de pronta);
+// cancelado na hora. Teto de 3 h para pedido esquecido no painel.
+const LINK_FILA = { tetoH: 3, depoisDeSairMin: 20, depoisDeRetirarMin: 5, retiradaProntaMin: 60 };
+function expiraLinkFila(p, agoraMs) {
+  const ts = Number(p && p.ts) || agoraMs;
+  const teto = ts + LINK_FILA.tetoH * 3600000;
+  if (!p) return teto;
+  if (p.status === 'cancelado') return Math.min(teto, _msDe(p.canceladoEm) || agoraMs);
+  const saiu = _msDe(p.saiuParaEntregaEm);
+  if (p.entrega === 'delivery' && saiu) return Math.min(teto, saiu + LINK_FILA.depoisDeSairMin * 60000);
+  if (p.entrega !== 'delivery' && (p.status === 'entregue' || p.status === 'finalizado')) {
+    const fim = _msDe(p.entregueEm) || agoraMs;
+    return Math.min(teto, fim + LINK_FILA.depoisDeRetirarMin * 60000);
+  }
+  const pr = _msDe(p.prontoEm);
+  if (p.entrega !== 'delivery' && p.status === 'pronto' && pr) return Math.min(teto, pr + LINK_FILA.retiradaProntaMin * 60000);
+  return teto;
+}
 function _codigoAleatorio(n) {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
   const a = new Uint8Array(n);
@@ -10083,13 +10101,25 @@ function _linkFilaDoPedido(p) {
   const tk = p.filaToken;
   if (!_linksFila.has(tk)) {
     _linksFila.add(tk);
-    const expiraEm = (Number(p.ts) || Date.now()) + LINK_FILA_HORAS * 3600000;
+    const expiraEm = expiraLinkFila(p, Date.now());
     _filaChave().then(chave => Promise.all([
       db.doc(`clientes/${slug}/acompanhar/${tk}`).set({ pedidoId: String(p.id), chave, expiraEm, criadoEm: Date.now() }),
       db.collection(`clientes/${slug}/pedidos`).doc(String(p.id)).update({ filaToken: tk }),
     ])).catch(e => { console.warn('[fila] link não gravado:', e && e.message); _linksFila.delete(tk); });
   }
   return `${CARDAPIO_URL || 'https://hamburgueriajoey.com.br'}/fila?k=${tk}`;
+}
+// Pedido saiu / foi retirado / cancelou: encurta o link (só grava quando o fim muda).
+const _linkFilaFim = new Map();
+function _atualizarFimDoLink(p, agoraMs) {
+  if (!p || !p.filaToken) return;
+  const fim = expiraLinkFila(p, agoraMs);
+  if (_linkFilaFim.get(p.filaToken) === fim) return;
+  const teto = (Number(p.ts) || agoraMs) + LINK_FILA.tetoH * 3600000;
+  _linkFilaFim.set(p.filaToken, fim);
+  if (fim === teto) return;   // nada mudou desde que o link foi criado
+  db.doc(`clientes/${slug}/acompanhar/${p.filaToken}`).update({ expiraEm: fim })
+    .catch(e => { console.warn('[fila] fim do link:', e && e.message); _linkFilaFim.delete(p.filaToken); });
 }
 
 // Fim do horário prometido a este cliente (ms). Depois de um aviso de atraso, vale o horário novo.
@@ -10173,6 +10203,8 @@ function _tempoAutoPublicar() {
   let r = null;
   try { r = _tempoAutoCalcular(agora); } catch (e) { console.warn('[tempoAuto]', e); }
   atualizarTempoStrip();
+  // Encurta o link da fila de quem já recebeu/retirou/cancelou — mesmo com o automático pausado.
+  (pedidos || []).forEach(p => { if (p && p.filaToken) { try { _atualizarFimDoLink(p, agora); } catch (e) { console.warn('[fila]', e); } } });
   if (!cfgA.ativo) { _taAvisouTeto = false; return; }
   if (r && r.acimaDoTeto && !_taAvisouTeto) {
     _taAvisouTeto = true;
