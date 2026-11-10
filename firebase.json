@@ -113,6 +113,10 @@
           "destination": "/garcom.html"
         },
         {
+          "source": "/fila",
+          "destination": "/fila.html"
+        },
+        {
           "source": "/entregador/**",
           "destination": "/entregador.html"
         },
@@ -234,6 +238,10 @@
         {
           "source": "/garcom",
           "destination": "/garcom.html"
+        },
+        {
+          "source": "/fila",
+          "destination": "/fila.html"
         },
         {
           "source": "/entregador/**",
@@ -365,6 +373,10 @@
           "destination": "/garcom.html"
         },
         {
+          "source": "/fila",
+          "destination": "/fila.html"
+        },
+        {
           "source": "/entregador/**",
           "destination": "/entregador.html"
         },
@@ -464,6 +476,10 @@
         {
           "source": "/garcom",
           "destination": "/garcom.html"
+        },
+        {
+          "source": "/fila",
+          "destination": "/fila.html"
         },
         {
           "source": "/entregador/**",

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ff6b35">
+<title>Fila da cozinha</title>
+<link rel="icon" href="/joey_favicon_refined.png">
+<!--
+  QUADRO DA FILA — a página que o cliente abre pelo link da mensagem de "Pedido confirmado"
+  (/fila?p=<número>). Lê SÓ config/loja.tempoAuto (doc público), que o painel publica quando a previsão
+  automática do delivery está ligada: { calculadoEm, pedidos: { <nº>: { st, naFrente?, chegaEm?, pronto?, ret? } } }.
+  st: R recebido · C na cozinha · P pronto · S saiu. Nome, itens e motoboy NUNCA vêm para cá.
+  Atualiza sozinha (onSnapshot). Publicação com mais de 10 min = painel fechado → "atualização pausada".
+  Ver painel.html: estadoNoQuadro / _tempoAutoPublicar. Teste: testes/fila.js.
+-->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{
+  --bg:#f4f2ef; --surface:#ffffff; --line:#e4dfd8; --fg:#1d1a17; --muted:#6f675e;
+  --orange:#ff6b35; --orange-d:#c9481a; --orange-soft:#fff0e8;
+  --green:#15803d; --green-soft:#e6f6ec; --blue:#1d4ed8; --blue-soft:#e9f0ff; --gray-soft:#ece8e3;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#131110; --surface:#1c1917; --line:#322d28; --fg:#f2ede6; --muted:#a59c92;
+  --orange:#ff7a4a; --orange-d:#ff9466; --orange-soft:#3a2216;
+  --green:#4ade80; --green-soft:#14301e; --blue:#86b0ff; --blue-soft:#17233b; --gray-soft:#26221f; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+header{display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--orange);color:#fff;display:grid;place-items:center;font-weight:800;overflow:hidden;flex-shrink:0}
+.logo img{width:100%;height:100%;object-fit:cover}
+.loja b{display:block;font-size:1rem}
+.loja small{color:var(--muted);font-size:.78rem}
+.vivo{margin-left:auto;font-size:.74rem;font-weight:600;color:var(--green);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.vivo::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.vivo.pausa{color:var(--muted)}
+.meu{background:var(--orange-soft);border:1.5px solid var(--orange);border-radius:16px;padding:16px}
+.meu .k{font-size:.76rem;color:var(--muted)}
+.meu .n{font-weight:800;font-size:2.1rem;line-height:1.1;color:var(--orange-d)}
+.meu .st{font-weight:700;font-size:1.05rem;margin-top:6px}
+.meu .ln{margin-top:6px;display:flex;flex-direction:column;gap:2px}
+.passos{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:14px}
+.passos i{display:block;height:6px;border-radius:3px;background:var(--line)}
+.passos i.on{background:var(--orange)}
+.passos-l{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;font-size:.66rem;color:var(--muted);margin-top:5px}
+.aviso{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.88rem;color:var(--muted)}
+.aviso b{color:var(--fg)}
+.quadro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.col{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 7px;min-width:0}
+.col h2{margin:0 0 8px;font-size:.7rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:4px}
+.col h2 span{color:var(--fg)}
+.chips{display:flex;flex-direction:column;gap:5px}
+.chip{font-weight:700;font-size:.92rem;text-align:center;border-radius:8px;padding:6px 2px;background:var(--gray-soft)}
+.chip.r{opacity:.65}
+.pr .chip{background:var(--green-soft);color:var(--green)}
+.sa .chip{background:var(--blue-soft);color:var(--blue)}
+.chip.eu{background:var(--orange)!important;color:#fff!important;opacity:1}
+.chip.eu small{display:block;font-size:.62rem;font-weight:600}
+.vazio{font-size:.75rem;color:var(--muted);text-align:center;padding:4px 0}
+.rod{font-size:.74rem;color:var(--muted);text-align:center}
+.apagado{opacity:.5;filter:grayscale(.6)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" id="logo">J</div>
+    <div class="loja"><b id="nomeLoja">&nbsp;</b><small>Fila da cozinha</small></div>
+    <span class="vivo pausa" id="vivo">conectando…</span>
+  </header>
+
+  <section id="meu" hidden></section>
+  <div class="aviso" id="aviso" hidden></div>
+
+  <section class="quadro" id="quadro" aria-label="Pedidos na cozinha, prontos e que saíram">
+    <div class="col"><h2>Na cozinha <span class="num" id="nC">0</span></h2><div class="chips" id="cC"></div></div>
+    <div class="col pr"><h2>Pronto <span class="num" id="nP">0</span></h2><div class="chips" id="cP"></div></div>
+    <div class="col sa"><h2>Saiu <span class="num" id="nS">0</span></h2><div class="chips" id="cS"></div></div>
+  </section>
+
+  <p class="rod" id="rod">Só aparecem os números dos pedidos. Nome e o que cada um pediu ficam só com a loja.</p>
+</div>
+
+<script>
+// ── Pura: o que a página mostra (testes/fila.js) ────────────────────────────
+var VALIDADE_MIN = 10;
+function hhmmSP(ms) {
+  var p = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  var v = function (t) { return Number((p.find(function (x) { return x.type === t; }) || {}).value); };
+  return v('hour') + 'h' + String(v('minute')).padStart(2, '0');
+}
+function montarQuadro(loja, pid, agoraMs) {
+  var cfg = loja || {};
+  var ativo = !!(cfg.tempoAutoCfg && cfg.tempoAutoCfg.ativo === true);
+  var pub = cfg.tempoAuto || null;
+  var em = pub && typeof pub.calculadoEm === 'number' ? pub.calculadoEm : null;
+  var fresco = ativo && em != null && agoraMs - em <= VALIDADE_MIN * 60000 && em - agoraMs <= 2 * 60000;
+  var mapa = (pub && pub.pedidos) || {};
+  var cols = { C: [], P: [], S: [] };
+  Object.keys(mapa).forEach(function (n) {
+    var e = mapa[n] || {};
+    var col = (e.st === 'R' || e.st === 'C') ? 'C' : (e.st === 'P' || e.st === 'S') ? e.st : null;
+    if (col) cols[col].push({ n: n, r: e.st === 'R' });
+  });
+  var porNum = function (a, b) { return (Number(a.n) - Number(b.n)) || String(a.n).localeCompare(String(b.n)); };
+  cols.C.sort(porNum); cols.P.sort(porNum); cols.S.sort(porNum).reverse();
+  var meu = null;
+  var id = pid == null ? '' : String(pid).replace(/[^0-9A-Za-z-]/g, '').slice(0, 20);
+  if (id) {
+    var e = fresco ? mapa[id] : null;
+    if (!e) {
+      meu = { n: id, achou: false };
+    } else {
+      var ret = e.ret === true, L = [], titulo, passo;
+      if (e.st === 'R') { titulo = '⏳ Recebido'; passo = 1; L.push('A loja já vai confirmar seu pedido.'); }
+      else if (e.st === 'C') {
+        titulo = '👨‍🍳 Em preparo'; passo = 2;
+        if (isFinite(e.naFrente)) L.push(e.naFrente === 0 ? '<b>O seu é o próximo da fila!</b>' : '<b>' + e.naFrente + (e.naFrente === 1 ? ' pedido' : ' pedidos') + ' na frente do seu</b>');
+      }
+      else if (e.st === 'P') { titulo = ret ? '✅ Pronto para retirar' : '✅ Pronto'; passo = 3; L.push(ret ? '<b>Pode vir buscar!</b>' : '<b>Saindo com o próximo entregador</b>'); }
+      else { titulo = '🛵 Saiu para entrega'; passo = 4; L.push('<b>Está a caminho!</b>'); }
+      if ((e.st === 'C' || e.st === 'P') && !ret && isFinite(e.chegaEm)) L.push('Chegada prevista: por volta de ' + hhmmSP(e.chegaEm));
+      meu = { n: id, achou: true, titulo: titulo, passo: passo, linhas: L };
+    }
+  }
+  var aviso = null;
+  if (!ativo) aviso = 'O acompanhamento ao vivo está desligado agora. Qualquer dúvida, é só chamar a loja no WhatsApp.';
+  else if (!fresco) aviso = 'Atualização pausada' + (em ? ' (última às ' + hhmmSP(em) + ')' : '') + '. A fila volta a se mexer assim que a loja atualizar.';
+  else if (meu && !meu.achou) aviso = 'O pedido <b>#' + meu.n + '</b> não está na fila agora. Pedido entregue ou retirado sai do quadro. Se ainda não chegou, chama a loja no WhatsApp.';
+  return { ativo: ativo, fresco: fresco, em: em, cols: cols, meu: meu, aviso: aviso };
+}
+
+// ── Tela ─────────────────────────────────────────────────────────────────────
+function render(q) {
+  var vivo = document.getElementById('vivo');
+  vivo.textContent = q.fresco ? 'ao vivo' : 'pausado';
+  vivo.className = 'vivo' + (q.fresco ? '' : ' pausa');
+  var meuEl = document.getElementById('meu');
+  if (q.meu && q.meu.achou) {
+    var passos = '';
+    for (var i = 1; i <= 4; i++) passos += '<i class="' + (i <= q.meu.passo ? 'on' : '') + '"></i>';
+    meuEl.innerHTML = '<div class="meu"><div class="k">Seu pedido</div><div class="n num">#' + q.meu.n + '</div>'
+      + '<div class="st">' + q.meu.titulo + '</div><div class="ln">' + q.meu.linhas.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>'
+      + '<div class="passos">' + passos + '</div><div class="passos-l"><span>Recebido</span><span>Em preparo</span><span>Pronto</span><span>Saiu</span></div></div>';
+    meuEl.hidden = false;
+  } else { meuEl.hidden = true; meuEl.innerHTML = ''; }
+  var av = document.getElementById('aviso');
+  av.hidden = !q.aviso; av.innerHTML = q.aviso || '';
+  document.getElementById('quadro').classList.toggle('apagado', !q.fresco);
+  ['C', 'P', 'S'].forEach(function (k) {
+    var lista = q.fresco ? q.cols[k] : [];
+    document.getElementById('n' + k).textContent = lista.length;
+    document.getElementById('c' + k).innerHTML = lista.length
+      ? lista.map(function (c) {
+          var eu = q.meu && q.meu.achou && String(c.n) === String(q.meu.n);
+          return '<div class="chip num' + (c.r ? ' r' : '') + (eu ? ' eu' : '') + '">' + c.n + (eu ? '<small>você</small>' : '') + '</div>';
+        }).join('')
+      : '<div class="vazio">—</div>';
+  });
+  document.getElementById('rod').textContent = 'Só aparecem os números dos pedidos. Nome e o que cada um pediu ficam só com a loja.'
+    + (q.fresco && q.em ? ' Atualizado às ' + hhmmSP(q.em) + '.' : '');
+}
+
+(function iniciar() {
+  if (typeof firebase === 'undefined') return;   // teste carrega só as funções
+  var host = location.hostname;
+  var slug = (['pedidos.hamburgueriajoey.com.br', 'hamburgueriajoey.com.br', 'www.hamburgueriajoey.com.br', 'pedidos-joey.web.app',
+    'pedidos-joey-painel.web.app', 'gestao.hamburgueriajoey.com.br', 'sistema-joey.web.app', 'localhost', '127.0.0.1'].indexOf(host) >= 0)
+    ? 'joey' : host.split('.')[0];
+  firebase.initializeApp({
+    apiKey: 'AIzaSyA8yx0BXHDZee_RyLteJbSuQDzInj-GpFM', authDomain: 'gestaojoey.firebaseapp.com', projectId: 'gestaojoey',
+    storageBucket: 'gestaojoey.firebasestorage.app', messagingSenderId: '372331148907', appId: '1:372331148907:web:aa5eb48d309a167ad1a32e'
+  });
+  var pid = new URLSearchParams(location.search).get('p');
+  if (pid) document.title = 'Pedido #' + String(pid).replace(/[^0-9A-Za-z-]/g, '').slice(0, 20) + ' · Fila da cozinha';
+  var loja = null;
+  var desenhar = function () { if (loja) render(montarQuadro(loja, pid, Date.now())); };
+  firebase.firestore().doc('clientes/' + slug + '/config/loja').onSnapshot(function (snap) {
+    loja = snap.exists ? (snap.data() || {}) : {};
+    document.getElementById('nomeLoja').textContent = loja.nome || 'Fila da cozinha';
+    var url = loja.logoUrl;
+    if (url && /^https:\/\//.test(url)) document.getElementById('logo').innerHTML = '<img alt="" src="' + url.replace(/"/g, '') + '">';
+    desenhar();
+  }, function (err) {
+    console.warn('[fila]', err && err.message);
+    var av = document.getElementById('aviso'); av.hidden = false; av.textContent = 'Não consegui abrir a fila agora. Tente de novo em instantes.';
+  });
+  setInterval(desenhar, 30000);   // sem mudança no doc, ainda precisa notar quando a publicação envelhece
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) desenhar(); });
+})();
+</script>
+</body>
+</html>

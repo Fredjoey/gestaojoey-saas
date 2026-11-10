@@ -10018,6 +10018,33 @@ function situacaoDoPedido(p, lista, agoraMs, cfg, ritmo) {
   return { naFrente, pronto, chegaEm: sai + traj * 60000 };
 }
 
+// Quadro da fila (página /fila que o cliente abre pelo link do WhatsApp). Só NÚMERO do pedido e estado:
+// R = recebido (aguardando a loja confirmar), C = na cozinha, P = pronto, S = saiu para entrega.
+// Delivery e retirada; mesa/no local e agendado ficam fora. Saiu fica 20 min no quadro; retirada pronta,
+// 60 min (se ninguém der baixa, não pode ficar para sempre). null = fora do quadro.
+const QUADRO_FILA = { saiuMin: 20, prontoRetiradaMin: 60, janelaH: 4 };
+function estadoNoQuadro(p, agoraMs) {
+  if (!p || p.agendado || (p.mesa || p.tipo === 'mesa' || p.origem === 'salao')) return null;
+  if (p.entrega !== 'delivery' && p.entrega !== 'retirada') return null;
+  const ts = Number(p.ts);
+  if (!isFinite(ts) || agoraMs - ts > QUADRO_FILA.janelaH * 3600000 || ts - agoraMs > 60000) return null;
+  const saiu = _msDe(p.saiuParaEntregaEm);
+  if (p.entrega === 'delivery' && saiu) return agoraMs - saiu <= QUADRO_FILA.saiuMin * 60000 ? 'S' : null;
+  if (p.status === 'novo') return 'R';
+  if (p.status === 'confirmado' || p.status === 'producao') return 'C';
+  if (p.status === 'pronto') {
+    if (p.entrega === 'retirada') {
+      const pr = _msDe(p.prontoEm);
+      if (pr && agoraMs - pr > QUADRO_FILA.prontoRetiradaMin * 60000) return null;
+    }
+    return 'P';
+  }
+  if (p.entrega === 'delivery' && p.status === 'entregue') {   // saiu sem carimbo (card antigo)
+    return null;
+  }
+  return null;
+}
+
 // Fim do horário prometido a este cliente (ms). Depois de um aviso de atraso, vale o horário novo.
 function fimDaPromessa(p) {
   if (!p) return null;
@@ -10095,32 +10122,49 @@ let _taUlt = null, _taAvisouTeto = false;
 function _tempoAutoPublicar() {
   if (!slug || typeof db === 'undefined') return;
   const agora = Date.now();
+  const cfgA = tempoAutoCfg(config);
   let r = null;
   try { r = _tempoAutoCalcular(agora); } catch (e) { console.warn('[tempoAuto]', e); }
   atualizarTempoStrip();
-  if (!r) { _taAvisouTeto = false; return; }
-  if (r.acimaDoTeto && !_taAvisouTeto) {
+  if (!cfgA.ativo) { _taAvisouTeto = false; return; }
+  if (r && r.acimaDoTeto && !_taAvisouTeto) {
     _taAvisouTeto = true;
-    notify(`⏱️ Delivery previsto em ${r.total} min — acima do seu teto de ${tempoAutoCfg(config).teto} min (${r.fila} pedidos na cozinha).`, 'error');
-  } else if (!r.acimaDoTeto) {
+    notify(`⏱️ Delivery previsto em ${r.total} min — acima do seu teto de ${cfgA.teto} min (${r.fila} pedidos na cozinha).`, 'error');
+  } else if (!r || !r.acimaDoTeto) {
     _taAvisouTeto = false;
   }
-  // Situação de cada delivery ainda na loja → o robô do WhatsApp responde "vai demorar?" com isso.
-  // Só número do pedido, quantos na frente e hora prevista (config/loja é público: nada de cliente aqui).
-  const cfgA = tempoAutoCfg(config);
+  // Mapa por pedido (config/loja é PÚBLICO: só número, estado e tempo — nada de cliente, item ou motoboy).
+  //  st: estado no quadro da fila (/fila) — vale também no almoço;
+  //  naFrente/chegaEm: só à noite, para delivery ainda na loja → o robô responde "vai demorar?" com isso.
   const porPedido = {};
   (pedidos || []).forEach(p => {
-    let sit = null;
-    try { sit = situacaoDoPedido(p, pedidos, agora, cfgA, r.ritmo); } catch (e) { sit = null; }
-    if (!sit || agora - Number(p.ts) > 4 * 3600000) return;
-    porPedido[String(p.id)] = { naFrente: sit.naFrente, chegaEm: Math.ceil(sit.chegaEm / 60000) * 60000, ...(sit.pronto ? { pronto: true } : {}) };
-    try { _talvezAvisarAtraso(p, sit, agora); } catch (e) { console.warn('[atraso]', e); }
+    let st = null;
+    try { st = estadoNoQuadro(p, agora); } catch (e) { st = null; }
+    if (!st) return;
+    const e = { st };
+    if (p.entrega === 'retirada') e.ret = true;   // a página diz "pode vir buscar" em vez de "saindo com o entregador"
+    if (r) {
+      let sit = null;
+      try { sit = situacaoDoPedido(p, pedidos, agora, cfgA, r.ritmo); } catch (er) { sit = null; }
+      if (sit) {
+        e.naFrente = sit.naFrente;
+        e.chegaEm = Math.ceil(sit.chegaEm / 60000) * 60000;
+        if (sit.pronto) e.pronto = true;
+        try { _talvezAvisarAtraso(p, sit, agora); } catch (er) { console.warn('[atraso]', er); }
+      }
+    }
+    porPedido[String(p.id)] = e;
   });
-  const chavePed = Object.keys(porPedido).sort().map(k => k + ':' + porPedido[k].naFrente + ':' + Math.round(porPedido[k].chegaEm / 300000)).join(',');
-  const chave = [r.de, r.ate, r.fila, r.ritmo, r.acimaDoTeto, chavePed].join('|');
+  const chavePed = Object.keys(porPedido).sort().map(k => {
+    const e = porPedido[k];
+    return k + ':' + e.st + ':' + (e.naFrente == null ? '' : e.naFrente) + ':' + (e.chegaEm ? Math.round(e.chegaEm / 300000) : '');
+  }).join(',');
+  const chave = (r ? [r.de, r.ate, r.fila, r.ritmo, r.acimaDoTeto].join('|') : 'sem-previsao') + '|' + chavePed;
   if (_taUlt && _taUlt.chave === chave && agora - _taUlt.em < 4 * 60000) return;
-  const pub = { de: r.de, ate: r.ate, fila: r.fila, total: r.total, ritmo: r.ritmo, amostras: r.amostras || 0,
-                acimaDoTeto: r.acimaDoTeto, calculadoEm: agora, pedidos: porPedido };
+  const pub = r
+    ? { de: r.de, ate: r.ate, fila: r.fila, total: r.total, ritmo: r.ritmo, amostras: r.amostras || 0,
+        acimaDoTeto: r.acimaDoTeto, calculadoEm: agora, pedidos: porPedido }
+    : { calculadoEm: agora, pedidos: porPedido };   // almoço: só o quadro (cardápio e robô usam o tempo digitado)
   _taUlt = { chave, em: agora };
   config.tempoAuto = pub;   // espelha em memória → saveConfig/salvarConfig (set total) não volta um valor velho
   // tempoAuto inteiro substituído (sem merge dentro): pedido que saiu some do mapa.
@@ -14136,8 +14180,18 @@ function _buildNotifMsg(template, p, key) {
         ? filaCozinha(pedidos, agora, { ignorarId: p.id, antesDe: Number(p.ts) || agora }) : null;
       const lp = linhasPrevisaoMsg(p, pv, naFrente);
       if (lp) msg += '\n\n' + lp;
+      // Link do quadro da fila (só com o automático ligado — é ele que publica o quadro).
+      if (tempoAutoCfg(config).ativo && (p.entrega === 'delivery' || p.entrega === 'retirada') && !(p.mesa || p.tipo === 'mesa')) {
+        msg += `${lp ? '\n' : '\n\n'}📋 Acompanhe a fila: ${CARDAPIO_URL || 'https://hamburgueriajoey.com.br'}/fila?p=${encodeURIComponent(p.id)}`;
+      }
     } catch (e) { console.warn('[notif] previsão falhou:', e); }
     try { msg += '\n\n' + montarResumoPedido(p); } catch (e) { console.warn('[notif] resumo falhou:', e); }
+  }
+  // Saiu para entrega: quem leva (primeiro nome do motoboy). Só com o automático ligado — o pacote
+  // "tempo inteligente" liga e desliga junto (⏸ Manual = tudo como antes).
+  if (key === 'prontoDelivery' && p.entregadorNome && tempoAutoCfg(config).ativo) {
+    const moto = String(p.entregadorNome).trim().split(/\s+/)[0];
+    if (moto) msg += `\n🛵 Quem leva seu pedido: ${moto}.`;
   }
   // No cancelamento, anexa o motivo logo abaixo da mensagem do template.
   if (key === 'cancelado' && p.motivoCancelamento) {
