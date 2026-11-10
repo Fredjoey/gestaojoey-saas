@@ -921,6 +921,7 @@ body.suporte-on #botAlertBanner{top:36px}
     <div class="tempo-item" onclick="abrirModalTempo()">
       <span style="font-size:18px">🛵</span>
       <div><div class="tempo-label" id="tempoDeliveryLbl">Delivery</div><div class="tempo-val" id="tempoDelivery">40-60 min</div></div>
+      <button id="tempoAutoBtn" class="ifl-btn" style="display:none;padding:3px 8px;font-size:11px;white-space:nowrap" title="Alternar entre o tempo automático (fila da cozinha) e o tempo digitado" onclick="event.stopPropagation();alternarTempoAuto()">⏸ Manual</button>
       <span class="tempo-edit-icon">✏️</span>
     </div>
     <div class="tempo-item" onclick="abrirModalTempo()">
@@ -9869,17 +9870,59 @@ function _hhmmDeMs(ms) {
   const m = _minDoDiaSP(ms);
   return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0');
 }
-function previsaoDelivery(fila, agoraMin, cfg, km) {
+// Ritmo da noite (simulado nas 30 noites de 09/10 a 08/11/2026, 547 deliveries):
+// a conta base é a média de 30 dias e, numa noite rápida (08/11), prometia 15–20 min a mais.
+// O ritmo compara, nos deliveries que SAÍRAM na última hora, o tempo real de cozinha com o da conta
+// base. Só serve para BAIXAR (nunca sobe além da base: noite pesada já está na fila). Com menos de
+// minAmostras pedidos, entra pela metade/um quarto. Resultado: 08/11 com 89% no prazo e 4% chegando
+// muito antes (era 100% e 48%); 07/11 com 77% no prazo (o manual 25-45 acertou 11%).
+// A faixa mostrada termina na conta + margem (a "folga" fica só no fim; antes ficava nas duas pontas).
+const RITMO_NOITE = { janelaMin: 60, minAmostras: 4, piso: 0.55, teto: 1.4, margemMin: 5 };
+function _passosFila(f, c) { return Math.min(f, c.joelho) * c.passo + Math.max(0, f - c.joelho) * c.passo / 2; }
+function _msDe(v) {
+  if (v == null) return null;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  const n = Number(v); return isFinite(n) ? n : null;
+}
+function ritmoDaNoite(lista, agoraMs, cfg) {
+  const c = cfg || TEMPO_AUTO_PADRAO;
+  const ini = _hhmmParaMin(c.inicioProducao);
+  const coz = (lista || []).filter(p => p && !p.agendado && (p.entrega === 'delivery' || p.entrega === 'retirada')
+    && !(p.mesa || p.tipo === 'mesa' || p.origem === 'salao') && p.status !== 'cancelado' && isFinite(Number(p.ts))
+    && agoraMs - Number(p.ts) <= 6 * 3600000);
+  const razoes = [];
+  coz.forEach(p => {
+    if (p.entrega !== 'delivery') return;
+    const ts = Number(p.ts);
+    const saiu = _msDe(p.saiuParaEntregaEm) || _msDe(p.prontoEm);
+    if (!saiu || saiu < ts || saiu > agoraMs || agoraMs - saiu > RITMO_NOITE.janelaMin * 60000) return;
+    const filaNaHora = coz.filter(y => y !== p && Number(y.ts) < ts && (() => {
+      const pr = _msDe(y.prontoEm); return pr ? pr > ts : true;
+    })()).length;
+    const espera = ini == null ? 0 : Math.max(0, ini - _minDoDiaSP(ts));
+    const real = Math.max(1, (saiu - ts) / 60000 - espera);
+    razoes.push(real / (c.base + _passosFila(filaNaHora, c)));
+  });
+  if (!razoes.length) return { fator: 1, amostras: 0 };
+  razoes.sort((a, b) => a - b);
+  const med = razoes[Math.floor(razoes.length / 2)];
+  const peso = Math.min(1, razoes.length / RITMO_NOITE.minAmostras);
+  const fator = Math.min(RITMO_NOITE.teto, Math.max(RITMO_NOITE.piso, 1 + peso * (med - 1)));
+  return { fator: Math.round(fator * 100) / 100, amostras: razoes.length };
+}
+function previsaoDelivery(fila, agoraMin, cfg, km, fator) {
   const c = cfg || TEMPO_AUTO_PADRAO;
   const f = Math.max(0, Math.floor(Number(fila) || 0));
   const ini = _hhmmParaMin(c.inicioProducao);
   const espera = ini == null ? 0 : Math.max(0, ini - agoraMin);
-  const passos = Math.min(f, c.joelho) * c.passo + Math.max(0, f - c.joelho) * c.passo / 2;
+  const fr = Number(fator);
+  const ritmo = (isFinite(fr) && fr > 0) ? Math.min(1, fr) : 1;
   const kmN = Number(km);
   const trajeto = (km != null && isFinite(kmN) && kmN > 0) ? Math.max(2, Math.round(kmN / 25 * 60)) : c.trajetoMin;
-  const total = Math.round(espera + c.base + passos + trajeto);
-  const de = Math.floor(total / 5) * 5;
-  return { total, de, ate: de + 10, fila: f, espera, trajeto, acimaDoTeto: total > c.teto };
+  const total = Math.round(espera + ritmo * (c.base + _passosFila(f, c)) + trajeto + RITMO_NOITE.margemMin);
+  const ate = Math.ceil(total / 5) * 5;
+  return { total, de: ate - 10, ate, fila: f, espera, trajeto, ritmo, acimaDoTeto: total > c.teto };
 }
 function tempoDeliveryAgora(cfgLoja, agoraMs) {
   const cfg = cfgLoja || {};
@@ -9933,7 +9976,7 @@ function previsaoDoPedido(p, lista, agoraMs, cfgLoja) {
   if (aPartir != null && agoraMin < aPartir) return null;
   if (p.entrega === 'delivery') {
     const fila = filaCozinha(lista, agoraMs, { ignorarId: p.id, antesDe: Number(p.ts) || agoraMs });
-    const r = previsaoDelivery(fila, agoraMin, c, p.geoDistLojaKm);
+    const r = previsaoDelivery(fila, agoraMin, c, p.geoDistLojaKm, ritmoDaNoite(lista, agoraMs, c).fator);
     return { de: r.de, ate: r.ate, base: agoraMs, auto: true, fila };
   }
   if (p.entrega === 'retirada') {
@@ -9971,7 +10014,8 @@ function _tempoAutoCalcular(agoraMs) {
   const agoraMin = _minDoDiaSP(agoraMs);
   const aPartir = _hhmmParaMin(c.aPartirDe);
   if (aPartir != null && agoraMin < aPartir) return null;
-  return previsaoDelivery(filaCozinha(pedidos, agoraMs), agoraMin, c);
+  const rit = ritmoDaNoite(pedidos, agoraMs, c);
+  return Object.assign(previsaoDelivery(filaCozinha(pedidos, agoraMs), agoraMin, c, null, rit.fator), { amostras: rit.amostras });
 }
 function _tempoDeliveryPainel(agoraMs) {
   const r = _tempoAutoCalcular(agoraMs);
@@ -9995,9 +10039,10 @@ function _tempoAutoPublicar() {
   } else if (!r.acimaDoTeto) {
     _taAvisouTeto = false;
   }
-  const chave = [r.de, r.ate, r.fila, r.acimaDoTeto].join('|');
+  const chave = [r.de, r.ate, r.fila, r.ritmo, r.acimaDoTeto].join('|');
   if (_taUlt && _taUlt.chave === chave && agora - _taUlt.em < 4 * 60000) return;
-  const pub = { de: r.de, ate: r.ate, fila: r.fila, total: r.total, acimaDoTeto: r.acimaDoTeto, calculadoEm: agora };
+  const pub = { de: r.de, ate: r.ate, fila: r.fila, total: r.total, ritmo: r.ritmo, amostras: r.amostras || 0,
+                acimaDoTeto: r.acimaDoTeto, calculadoEm: agora };
   _taUlt = { chave, em: agora };
   config.tempoAuto = pub;   // espelha em memória → saveConfig/salvarConfig (set total) não volta um valor velho
   db.doc(`clientes/${slug}/config/loja`).set({ tempoAuto: pub }, { merge: true })
@@ -10016,6 +10061,25 @@ function _carimboPrevisao(p) {
   return { previsao: pv };
 }
 
+// ⏸ Manual / ▶ Auto no topo: liga e desliga sem abrir o modal. Desligado = tudo como antes
+// (cardápio, mensagem e cronômetro voltam ao mínimo e máximo digitados) na hora.
+async function alternarTempoAuto() {
+  const c = Object.assign({}, config.tempoAutoCfg || {});
+  c.ativo = c.ativo !== true;
+  config.tempoAutoCfg = c;
+  _taUlt = null; _taAvisouTeto = false;
+  atualizarTempoStrip();
+  try {
+    await db.doc(`clientes/${slug}/config/loja`).set({ tempoAutoCfg: c }, { merge: true });
+    _tempoAutoPublicar();
+    notify(c.ativo ? '⏱️ Tempo automático ligado' : '⏸ Tempo no manual: vale o mínimo e o máximo digitados');
+  } catch (e) {
+    console.error('[tempoAuto]', e);
+    c.ativo = !c.ativo; config.tempoAutoCfg = c; atualizarTempoStrip();
+    notify('Não consegui mudar o modo do tempo. Tente de novo.', 'error');
+  }
+}
+
 function _htmlTempoAuto() {
   const on = _tv.auto_ativo === true;
   const agora = Date.now();
@@ -10026,8 +10090,9 @@ function _htmlTempoAuto() {
   if (aPartir != null && agoraMin < aPartir) {
     agoraTxt = `Começa a valer às ${cfgPrev.aPartirDe.replace(':', 'h')}. Antes disso (almoço) o cardápio usa o mínimo e o máximo abaixo.`;
   } else {
-    const r = previsaoDelivery(filaCozinha(pedidos, agora), agoraMin, cfgPrev);
+    const r = previsaoDelivery(filaCozinha(pedidos, agora), agoraMin, cfgPrev, null, ritmoDaNoite(pedidos, agora, cfgPrev).fator);
     agoraTxt = `Agora: <b style="color:var(--text)">${r.fila} ${r.fila === 1 ? 'pedido' : 'pedidos'} na cozinha → ${r.de}-${r.ate} min</b>`
+      + (r.ritmo < 0.97 ? ` <span>· cozinha ${Math.round((1 - r.ritmo) * 100)}% mais rápida que a média</span>` : '')
       + (r.acimaDoTeto ? ' <span style="color:#ef4444">· acima do teto</span>' : '');
   }
   return `
@@ -10035,7 +10100,7 @@ function _htmlTempoAuto() {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
         <div>
           <div style="font-size:12px;font-weight:700">⏱️ Calcular pela fila da cozinha</div>
-          <div style="font-size:11px;color:var(--text2);margin-top:2px">À noite. ${String(cfgPrev.base).replace('.', ',')} min + ${String(cfgPrev.passo).replace('.', ',')} min por pedido na cozinha + trajeto. Medido nos seus pedidos.</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">À noite. Conta os pedidos na cozinha e ajusta pelo ritmo dos que saíram na última hora. Medido nos seus pedidos.</div>
         </div>
         <label class="toggle-switch" style="flex-shrink:0">
           <input type="checkbox" ${on ? 'checked' : ''} onchange="_tv.auto_ativo=this.checked;_renderModalTempo()">
@@ -10076,6 +10141,14 @@ function atualizarTempoStrip() {
   pinta('tempoDelivery', td.texto, on.delivery);
   const elD = document.getElementById('tempoDelivery');
   if (elD) elD.style.color = (on.delivery && td.auto && td.acimaDoTeto) ? '#ef4444' : '';
+  // Botão de um toque: só aparece depois que o automático foi configurado uma vez no modal
+  // (loja do SaaS que nunca mexeu não vê botão novo).
+  const btA = document.getElementById('tempoAutoBtn');
+  if (btA) {
+    const cfgA = config.tempoAutoCfg;
+    btA.style.display = (cfgA && on.delivery) ? '' : 'none';
+    btA.textContent = (cfgA && cfgA.ativo === true) ? '⏸ Manual' : '▶ Auto';
+  }
   const lblD = document.getElementById('tempoDeliveryLbl');
   if (lblD) lblD.textContent = (on.delivery && td.auto) ? `Delivery · auto · ${td.fila} na cozinha` : 'Delivery';
   pinta('tempoRetirada', config.tempo_retirada || '20-30 min', on.retirada);

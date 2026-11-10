@@ -39,6 +39,7 @@ function montar(arquivo, nomes, extras) {
   const ctx = Object.assign({ console }, extras || {});
   vm.createContext(ctx);
   vm.runInContext(constante(SRC, 'TEMPO_AUTO_PADRAO'), ctx);
+  if (SRC.indexOf('const RITMO_NOITE = {') >= 0) vm.runInContext(constante(SRC, 'RITMO_NOITE'), ctx);
   nomes.forEach(n => vm.runInContext(funcao(SRC, n), ctx));
   return ctx;
 }
@@ -46,7 +47,7 @@ function montar(arquivo, nomes, extras) {
 const SP = (iso) => Date.parse(iso + '-03:00');
 const NOITE = SP('2026-11-07T21:00:00');
 
-const P = montar('painel.html', ['_hhmmParaMin', 'tempoAutoCfg', '_minDoDiaSP', '_hhmmDeMs', 'previsaoDelivery',
+const P = montar('painel.html', ['_hhmmParaMin', 'tempoAutoCfg', '_minDoDiaSP', '_hhmmDeMs', '_passosFila', '_msDe', 'ritmoDaNoite', 'previsaoDelivery',
   'tempoDeliveryAgora', 'filaCozinha', 'previsaoDoPedido', 'linhasPrevisaoMsg']);
 const C = montar('cardapio.html', ['_hhmmParaMin', 'tempoAutoCfg', '_minDoDiaSP', 'tempoDeliveryAgora', '_previsaoParaGravar'],
   { CONFIG: {} });
@@ -60,19 +61,46 @@ ok('"19:00" → 1140', P._hhmmParaMin('19:00'), 1140);
 ok('"25:00" inválido', P._hhmmParaMin('25:00'), null);
 ok('lixo inválido', P._hhmmParaMin('sete'), null);
 
-console.log('\n=== 2) a conta ===');
-const pd = (fila, iso, km) => { const r = P.previsaoDelivery(fila, P._minDoDiaSP(SP(iso)), cfgPadrao, km); return [r.total, r.de, r.ate]; };
-ok('cozinha vazia, 21h, sem distância', pd(0, '2026-11-07T21:00:00'), [32, 30, 40]);
-ok('6 na cozinha, 21h', pd(6, '2026-11-07T21:00:00'), [57, 55, 65]);
-ok('10 na cozinha (joelho)', pd(10, '2026-11-07T21:00:00'), [74, 70, 80]);
-ok('11 na cozinha: passo pela metade', pd(11, '2026-11-07T21:00:00'), [76, 75, 85]);
-ok('Sergio 07/11: 18 na fila, 470 m (esperou 84)', pd(18, '2026-11-07T21:25:00', 0.47), [88, 85, 95]);
-ok('Ana Beatriz 07/11: 15 na fila, 750 m (esperou 90)', pd(15, '2026-11-07T20:55:00', 0.75), [82, 80, 90]);
-ok('18h40, cozinha vazia: espera até 19h', pd(0, '2026-11-07T18:40:00'), [52, 50, 60]);
-ok('cliente a 3 km soma 7 min', pd(0, '2026-11-07T21:00:00', 3), [34, 30, 40]);
-ok('fila negativa vira 0', pd(-3, '2026-11-07T21:00:00'), [32, 30, 40]);
+console.log('\n=== 2) a conta (faixa termina na conta + 5 min de margem) ===');
+const pd = (fila, iso, km, fator) => { const r = P.previsaoDelivery(fila, P._minDoDiaSP(SP(iso)), cfgPadrao, km, fator); return [r.total, r.de, r.ate]; };
+ok('cozinha vazia, 21h, sem distância', pd(0, '2026-11-07T21:00:00'), [37, 30, 40]);
+ok('6 na cozinha, 21h', pd(6, '2026-11-07T21:00:00'), [62, 55, 65]);
+ok('10 na cozinha (joelho)', pd(10, '2026-11-07T21:00:00'), [79, 70, 80]);
+ok('11 na cozinha: passo pela metade', pd(11, '2026-11-07T21:00:00'), [81, 75, 85]);
+ok('Sergio 07/11: 18 na fila, 470 m (saiu em 84)', pd(18, '2026-11-07T21:25:00', 0.47), [93, 85, 95]);
+ok('Ana Beatriz 07/11: 15 na fila, 750 m (saiu em 90)', pd(15, '2026-11-07T20:55:00', 0.75), [87, 80, 90]);
+ok('18h40, cozinha vazia: espera até 19h', pd(0, '2026-11-07T18:40:00'), [57, 50, 60]);
+ok('cliente a 3 km soma 7 min', pd(0, '2026-11-07T21:00:00', 3), [39, 30, 40]);
+ok('fila negativa vira 0', pd(-3, '2026-11-07T21:00:00'), [37, 30, 40]);
 ok('acima do teto de 90', P.previsaoDelivery(20, 1260, cfgPadrao).acimaDoTeto, true);
 ok('abaixo do teto', P.previsaoDelivery(6, 1260, cfgPadrao).acimaDoTeto, false);
+ok('Dani 08/11: 7 na fila, 1,59 km, noite 25% mais rápida (chegou em 39)', pd(7, '2026-11-08T20:00:00', 1.59, 0.75), [51, 45, 55]);
+ok('ritmo só baixa: fator 1,3 é tratado como 1', pd(6, '2026-11-07T21:00:00', null, 1.3), [62, 55, 65]);
+ok('fator inválido é tratado como 1', pd(6, '2026-11-07T21:00:00', null, 'x'), [62, 55, 65]);
+ok('espera até 19h não é acelerada pelo ritmo', pd(0, '2026-11-07T18:40:00', null, 0.6), [46, 40, 50]);
+
+console.log('\n=== 2b) ritmo da noite ===');
+const ag = SP('2026-11-08T20:30:00');
+// sai(min depois de entrar) com fila 2 na hora: conta base = 27 + 8,4 = 35,4
+const saiuEm = (id, entrouMin, saiuDepois) => ({ id, entrega: 'delivery', status: 'entregue',
+  ts: ag - entrouMin * 60000, prontoEm: ag - (entrouMin - saiuDepois) * 60000, saiuParaEntregaEm: { toMillis: () => ag - (entrouMin - saiuDepois) * 60000 } });
+const doisNaFrente = (antesMin) => [1, 2].map(i => ({ id: 'f' + antesMin + i, entrega: 'retirada', status: 'pronto', ts: ag - (antesMin + i) * 60000, prontoEm: ag + 3600000 }));
+const rapida = [saiuEm('a', 70, 30), saiuEm('b', 60, 30), saiuEm('c', 50, 30), saiuEm('d', 40, 30)];
+const listaRapida = rapida.concat(doisNaFrente(70), doisNaFrente(60), doisNaFrente(50), doisNaFrente(40));
+const r1 = P.ritmoDaNoite(listaRapida, ag, cfgPadrao);
+ok('sem nada saindo: fator 1', P.ritmoDaNoite([], ag, cfgPadrao), { fator: 1, amostras: 0 });
+ok('4 saíram em ~30 com fila na frente: noite rápida', [r1.amostras, r1.fator < 0.95], [4, true]);
+const r2 = P.ritmoDaNoite(rapida.slice(0, 2).concat(doisNaFrente(70), doisNaFrente(60)), ag, cfgPadrao);
+ok('só 2 amostras: ajuste pela metade (fator maior)', r2.fator > r1.fator && r2.fator < 1, true);
+ok('saída há mais de 1 h não conta', P.ritmoDaNoite([saiuEm('v', 150, 30)], ag, cfgPadrao).amostras, 0);
+ok('retirada não vira amostra', P.ritmoDaNoite([Object.assign(saiuEm('r', 50, 20), { entrega: 'retirada' })], ag, cfgPadrao).amostras, 0);
+ok('mesa não vira amostra', P.ritmoDaNoite([Object.assign(saiuEm('m', 50, 20), { mesa: 'mesa-1' })], ag, cfgPadrao).amostras, 0);
+ok('cancelado não vira amostra', P.ritmoDaNoite([Object.assign(saiuEm('x', 50, 20), { status: 'cancelado' })], ag, cfgPadrao).amostras, 0);
+const lenta = [saiuEm('l1', 100, 95), saiuEm('l2', 98, 95), saiuEm('l3', 97, 95), saiuEm('l4', 96, 95)];
+ok('noite lentíssima: fator limitado a 1,4', P.ritmoDaNoite(lenta, ag, cfgPadrao).fator, 1.4);
+const voando = [saiuEm('v1', 40, 2), saiuEm('v2', 39, 2), saiuEm('v3', 38, 2), saiuEm('v4', 37, 2)];
+ok('saídas absurdas de rápidas: piso 0,55', P.ritmoDaNoite(voando, ag, cfgPadrao).fator, 0.55);
+ok('Timestamp do Firestore e número dão o mesmo', P._msDe({ toMillis: () => 5 }) === P._msDe(5), true);
 
 console.log('\n=== 3) ajuste do dono (tempoAutoCfg) ===');
 ok('sem nada: desligado', P.tempoAutoCfg({}).ativo, false);
@@ -135,7 +163,7 @@ console.log('\n=== 7) previsão de um pedido no painel ===');
 const cfgP = { tempo_delivery: '40-60 min', tempo_retirada: '20-30 min', tempoAutoCfg: { ativo: true } };
 const novo = { id: 'z', entrega: 'delivery', status: 'novo', ts: NOITE, geoDistLojaKm: 0.8 };
 const fila6 = [1, 2, 3, 4, 5, 6].map(i => ped({ id: 'q' + i, ts: NOITE - i * 60000 }));
-// 800 m = 2 min de trajeto (menos que os 5 genéricos): 27 + 6×4,2 + 2 = 54 → 50-60
+// 800 m = 2 min de trajeto (menos que os 5 genéricos): 27 + 6×4,2 + 2 + 5 de margem = 59 → 50-60
 ok('delivery: fila na frente + distância (800 m)', P.previsaoDoPedido(novo, fila6.concat([novo]), NOITE, cfgP), { de: 50, ate: 60, base: NOITE, auto: true, fila: 6 });
 const gravada = { de: 50, ate: 60, base: NOITE - 60000, auto: true, fila: 4 };
 ok('promessa do cardápio vale', P.previsaoDoPedido(Object.assign({}, novo, { previsao: gravada }), fila6, NOITE, cfgP), gravada);
