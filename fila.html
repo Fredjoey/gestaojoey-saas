@@ -8,12 +8,14 @@
 <title>Fila da cozinha</title>
 <link rel="icon" href="/joey_favicon_refined.png">
 <!--
-  QUADRO DA FILA — a página que o cliente abre pelo link da mensagem de "Pedido confirmado"
-  (/fila?p=<número>). Lê SÓ config/loja.tempoAuto (doc público), que o painel publica quando a previsão
-  automática do delivery está ligada: { calculadoEm, pedidos: { <nº>: { st, naFrente?, chegaEm?, pronto?, ret? } } }.
+  QUADRO DA FILA — a página que o cliente abre pelo link da mensagem de "Pedido confirmado" (/fila?k=<código>).
+  SÓ QUEM FEZ PEDIDO VÊ (Fred, 10/11): sem código válido a página não mostra fila nenhuma.
+    acompanhar/{código}  → { pedidoId, chave, expiraEm }   (o painel cria ao confirmar o pedido; vence em 6 h)
+    filaAoVivo/{chave}   → { calculadoEm, pedidos: { <nº>: { st, naFrente?, chegaEm?, pronto?, ret? } } }
+  As regras só deixam LER pelo id exato, nunca listar: sem o código não há como achar a chave do dia.
   st: R recebido · C na cozinha · P pronto · S saiu. Nome, itens e motoboy NUNCA vêm para cá.
   Atualiza sozinha (onSnapshot). Publicação com mais de 10 min = painel fechado → "atualização pausada".
-  Ver painel.html: estadoNoQuadro / _tempoAutoPublicar. Teste: testes/fila.js.
+  Ver painel.html: _linkFilaDoPedido / estadoNoQuadro / _tempoAutoPublicar. Teste: testes/fila.js.
 -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -76,6 +78,13 @@ header{display:flex;align-items:center;gap:10px}
     <span class="vivo pausa" id="vivo">conectando…</span>
   </header>
 
+  <section id="semLink" class="aviso" hidden style="text-align:center;padding:22px 16px">
+    <div style="font-size:2rem">🍔</div>
+    <b id="semLinkTit" style="display:block;font-size:1.05rem;margin:6px 0 4px">Para acompanhar a fila, faça seu pedido</b>
+    <span id="semLinkTxt">Depois de confirmado, você recebe no WhatsApp o link para acompanhar o seu pedido aqui.</span>
+    <a href="/" style="display:inline-block;margin-top:14px;background:var(--orange);color:#fff;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px">Ver o cardápio</a>
+  </section>
+
   <section id="meu" hidden></section>
   <div class="aviso" id="aviso" hidden></div>
 
@@ -96,10 +105,10 @@ function hhmmSP(ms) {
   var v = function (t) { return Number((p.find(function (x) { return x.type === t; }) || {}).value); };
   return v('hour') + 'h' + String(v('minute')).padStart(2, '0');
 }
-function montarQuadro(loja, pid, agoraMs) {
+function montarQuadro(loja, quadro, pid, agoraMs) {
   var cfg = loja || {};
   var ativo = !!(cfg.tempoAutoCfg && cfg.tempoAutoCfg.ativo === true);
-  var pub = cfg.tempoAuto || null;
+  var pub = quadro || null;
   var em = pub && typeof pub.calculadoEm === 'number' ? pub.calculadoEm : null;
   var fresco = ativo && em != null && agoraMs - em <= VALIDADE_MIN * 60000 && em - agoraMs <= 2 * 60000;
   var mapa = (pub && pub.pedidos) || {};
@@ -168,6 +177,21 @@ function render(q) {
     + (q.fresco && q.em ? ' Atualizado às ' + hhmmSP(q.em) + '.' : '');
 }
 
+// Pura: o link ainda vale? (acompanhar/{código})
+function linkValido(doc, agoraMs) {
+  if (!doc || typeof doc.pedidoId !== 'string' || !doc.pedidoId || typeof doc.chave !== 'string' || doc.chave.length < 16) return 'invalido';
+  if (!(Number(doc.expiraEm) > agoraMs)) return 'expirado';
+  return 'ok';
+}
+function semLink(titulo, texto) {
+  document.getElementById('semLinkTit').textContent = titulo;
+  document.getElementById('semLinkTxt').textContent = texto;
+  document.getElementById('semLink').hidden = false;
+  document.getElementById('quadro').hidden = true;
+  document.getElementById('rod').hidden = true;
+  var vivo = document.getElementById('vivo'); vivo.textContent = ''; vivo.className = 'vivo pausa';
+}
+
 (function iniciar() {
   if (typeof firebase === 'undefined') return;   // teste carrega só as funções
   var host = location.hostname;
@@ -178,22 +202,46 @@ function render(q) {
     apiKey: 'AIzaSyA8yx0BXHDZee_RyLteJbSuQDzInj-GpFM', authDomain: 'gestaojoey.firebaseapp.com', projectId: 'gestaojoey',
     storageBucket: 'gestaojoey.firebasestorage.app', messagingSenderId: '372331148907', appId: '1:372331148907:web:aa5eb48d309a167ad1a32e'
   });
-  var pid = new URLSearchParams(location.search).get('p');
-  if (pid) document.title = 'Pedido #' + String(pid).replace(/[^0-9A-Za-z-]/g, '').slice(0, 20) + ' · Fila da cozinha';
-  var loja = null;
-  var desenhar = function () { if (loja) render(montarQuadro(loja, pid, Date.now())); };
-  firebase.firestore().doc('clientes/' + slug + '/config/loja').onSnapshot(function (snap) {
+  var fs = firebase.firestore();
+  var base = 'clientes/' + slug + '/';
+  var loja = null, quadro = null, pid = null, tem = false;
+  var desenhar = function () { if (loja && tem) render(montarQuadro(loja, quadro, pid, Date.now())); };
+  fs.doc(base + 'config/loja').onSnapshot(function (snap) {
     loja = snap.exists ? (snap.data() || {}) : {};
     document.getElementById('nomeLoja').textContent = loja.nome || 'Fila da cozinha';
     var url = loja.logoUrl;
     if (url && /^https:\/\//.test(url)) document.getElementById('logo').innerHTML = '<img alt="" src="' + url.replace(/"/g, '') + '">';
     desenhar();
-  }, function (err) {
-    console.warn('[fila]', err && err.message);
-    var av = document.getElementById('aviso'); av.hidden = false; av.textContent = 'Não consegui abrir a fila agora. Tente de novo em instantes.';
-  });
-  setInterval(desenhar, 30000);   // sem mudança no doc, ainda precisa notar quando a publicação envelhece
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) desenhar(); });
+  }, function () {});
+
+  var k = String(new URLSearchParams(location.search).get('k') || '').replace(/[^0-9A-Za-z]/g, '').slice(0, 40);
+  if (k.length < 10) { semLink('Para acompanhar a fila, faça seu pedido', 'Depois de confirmado, você recebe no WhatsApp o link para acompanhar o seu pedido aqui.'); return; }
+
+  var abrir = function (tentativa) {
+    fs.doc(base + 'acompanhar/' + k).get().then(function (s) {
+      var d = s.exists ? (s.data() || {}) : null;
+      var v = linkValido(d, Date.now());
+      if (v === 'invalido' && tentativa < 2) { setTimeout(function () { abrir(tentativa + 1); }, 2500); return; }   // link recém-criado
+      if (v === 'invalido') { semLink('Link não encontrado', 'Confira se o link está completo, ou faça um novo pedido pelo cardápio.'); return; }
+      if (v === 'expirado') { semLink('Este link já expirou', 'O acompanhamento vale por 6 horas depois do pedido. Para pedir de novo, é só abrir o cardápio.'); return; }
+      pid = d.pedidoId; tem = true;
+      document.title = 'Pedido #' + pid + ' · Fila da cozinha';
+      fs.doc(base + 'filaAoVivo/' + d.chave).onSnapshot(function (q) {
+        quadro = q.exists ? (q.data() || null) : null;
+        desenhar();
+      }, function (err) { console.warn('[fila]', err && err.message); quadro = null; desenhar(); });
+      setInterval(function () {   // venceu com a página aberta
+        if (!(Number(d.expiraEm) > Date.now())) semLink('Este link já expirou', 'O acompanhamento vale por 6 horas depois do pedido.');
+        else desenhar();
+      }, 30000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) desenhar(); });
+      desenhar();
+    }).catch(function (err) {
+      console.warn('[fila]', err && err.message);
+      semLink('Não consegui abrir a fila agora', 'Tente de novo em instantes.');
+    });
+  };
+  abrir(0);
 })();
 </script>
 </body>
