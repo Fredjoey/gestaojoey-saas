@@ -9989,6 +9989,72 @@ function previsaoDoPedido(p, lista, agoraMs, cfgLoja) {
   return null;
 }
 
+// Situação AGORA de um delivery que ainda não saiu: quantos estão na frente e quando deve chegar.
+// Usa a mesma conta da promessa (fila na hora em que entrou + ritmo da noite). Se esse horário já
+// passou e o pedido continua na loja, recalcula a partir de agora pelos que ainda estão na frente.
+// null = pedido que não entra nisso (não é delivery, já saiu, cancelado, agendado, mesa).
+function situacaoDoPedido(p, lista, agoraMs, cfg, ritmo) {
+  if (!p || p.entrega !== 'delivery' || p.agendado || (p.mesa || p.tipo === 'mesa' || p.origem === 'salao')) return null;
+  if (!['novo', 'confirmado', 'producao', 'pronto'].includes(p.status) || _msDe(p.saiuParaEntregaEm)) return null;
+  const c = cfg || TEMPO_AUTO_PADRAO;
+  const ts = Number(p.ts);
+  if (!isFinite(ts)) return null;
+  const naFrente = filaCozinha(lista, agoraMs, { ignorarId: p.id, antesDe: ts });
+  const filaEntrada = (lista || []).filter(y => y && String(y.id) !== String(p.id) && !y.agendado
+    && (y.entrega === 'delivery' || y.entrega === 'retirada') && !(y.mesa || y.tipo === 'mesa' || y.origem === 'salao')
+    && y.status !== 'cancelado' && Number(y.ts) < ts && ts - Number(y.ts) <= 4 * 3600000
+    && (() => { const pr = _msDe(y.prontoEm); return pr ? pr > ts : true; })()).length;
+  const ini = _hhmmParaMin(c.inicioProducao);
+  const espera = ini == null ? 0 : Math.max(0, ini - _minDoDiaSP(ts));
+  const r = Math.min(1, (isFinite(Number(ritmo)) && Number(ritmo) > 0) ? Number(ritmo) : 1);
+  let sai = ts + (espera + r * (c.base + _passosFila(filaEntrada, c))) * 60000;
+  const pronto = p.status === 'pronto';
+  if (sai < agoraMs + 2 * 60000) {
+    const resta = pronto ? 3 : Math.max(5, r * c.passo * naFrente + 5);
+    sai = agoraMs + resta * 60000;
+  }
+  const kmN = Number(p.geoDistLojaKm);
+  const traj = (isFinite(kmN) && kmN > 0) ? Math.max(2, Math.round(kmN / 25 * 60)) : c.trajetoMin;
+  return { naFrente, pronto, chegaEm: sai + traj * 60000 };
+}
+
+// Fim do horário prometido a este cliente (ms). Depois de um aviso de atraso, vale o horário novo.
+function fimDaPromessa(p) {
+  if (!p) return null;
+  const av = p.avisoAtraso;
+  if (av && isFinite(Number(av.ate))) return Number(av.ate);
+  const pv = p.previsao;
+  if (pv && isFinite(pv.base) && isFinite(pv.ate)) return pv.base + pv.ate * 60000;
+  return null;
+}
+
+// Vai atrasar? Só avisa UMA vez por pedido, só pedido já confirmado (a loja aceitou), e só quando a
+// chegada prevista passa do prometido por mais de TOLERANCIA (atraso de 2–3 min não vale mensagem).
+// O horário novo leva 5 min de margem e é arredondado para cima em 5 — o cliente não pode receber
+// um segundo atraso por causa de um horário apertado demais.
+const AVISO_ATRASO = { toleranciaMin: 5, margemMin: 5 };
+function decidirAvisoAtraso(p, situacao, agoraMs) {
+  if (!p || !situacao || p.avisoAtraso) return null;
+  if (!['confirmado', 'producao', 'pronto'].includes(p.status)) return null;
+  if (!p.previsao) return null;
+  const fim = fimDaPromessa(p);
+  if (fim == null) return null;
+  if (situacao.chegaEm <= fim + AVISO_ATRASO.toleranciaMin * 60000) return null;
+  const alvo = situacao.chegaEm + AVISO_ATRASO.margemMin * 60000;
+  const cinco = 5 * 60000;
+  const ate = Math.ceil(alvo / cinco) * cinco;
+  return { ate, atrasoMin: Math.round((ate - fim) / 60000), naFrente: situacao.naFrente, pronto: situacao.pronto };
+}
+
+function mensagemAvisoAtraso(p, aviso) {
+  const nome = (p && p.cliente && p.cliente.nome ? String(p.cliente.nome).trim().split(' ')[0] : '') || '';
+  const oi = nome ? `Oi, ${nome}!` : 'Oi!';
+  const motivo = aviso.pronto
+    ? `Seu pedido *${p.id}* já está pronto e vai sair com o próximo entregador.`
+    : `A cozinha encheu e seu pedido *${p.id}* vai atrasar um pouquinho.`;
+  return `⏰ ${oi} ${motivo}\nNova previsão de entrega: até ${_hhmmDeMs(aviso.ate)}.\nDesculpa pela espera! 🙏`;
+}
+
 // Linhas que entram na mensagem de "Pedido confirmado", logo abaixo do texto do modelo.
 // A quantidade na frente só vai no delivery: a retirada é adiantada quando o balcão enche,
 // então "6 na frente" assustaria quem vai ser atendido antes deles.
@@ -10039,16 +10105,55 @@ function _tempoAutoPublicar() {
   } else if (!r.acimaDoTeto) {
     _taAvisouTeto = false;
   }
-  const chave = [r.de, r.ate, r.fila, r.ritmo, r.acimaDoTeto].join('|');
+  // Situação de cada delivery ainda na loja → o robô do WhatsApp responde "vai demorar?" com isso.
+  // Só número do pedido, quantos na frente e hora prevista (config/loja é público: nada de cliente aqui).
+  const cfgA = tempoAutoCfg(config);
+  const porPedido = {};
+  (pedidos || []).forEach(p => {
+    let sit = null;
+    try { sit = situacaoDoPedido(p, pedidos, agora, cfgA, r.ritmo); } catch (e) { sit = null; }
+    if (!sit || agora - Number(p.ts) > 4 * 3600000) return;
+    porPedido[String(p.id)] = { naFrente: sit.naFrente, chegaEm: Math.ceil(sit.chegaEm / 60000) * 60000, ...(sit.pronto ? { pronto: true } : {}) };
+    try { _talvezAvisarAtraso(p, sit, agora); } catch (e) { console.warn('[atraso]', e); }
+  });
+  const chavePed = Object.keys(porPedido).sort().map(k => k + ':' + porPedido[k].naFrente + ':' + Math.round(porPedido[k].chegaEm / 300000)).join(',');
+  const chave = [r.de, r.ate, r.fila, r.ritmo, r.acimaDoTeto, chavePed].join('|');
   if (_taUlt && _taUlt.chave === chave && agora - _taUlt.em < 4 * 60000) return;
   const pub = { de: r.de, ate: r.ate, fila: r.fila, total: r.total, ritmo: r.ritmo, amostras: r.amostras || 0,
-                acimaDoTeto: r.acimaDoTeto, calculadoEm: agora };
+                acimaDoTeto: r.acimaDoTeto, calculadoEm: agora, pedidos: porPedido };
   _taUlt = { chave, em: agora };
   config.tempoAuto = pub;   // espelha em memória → saveConfig/salvarConfig (set total) não volta um valor velho
-  db.doc(`clientes/${slug}/config/loja`).set({ tempoAuto: pub }, { merge: true })
+  // tempoAuto inteiro substituído (sem merge dentro): pedido que saiu some do mapa.
+  db.doc(`clientes/${slug}/config/loja`).update({ tempoAuto: pub })
     .catch(e => { console.warn('[tempoAuto] não publiquei:', e && e.message); _taUlt = null; });
 }
 setInterval(_tempoAutoPublicar, 60000);
+
+// Aviso de atraso (desligável no modal de tempo — "Avisar o cliente se for atrasar"). Vários painéis
+// abertos rodam isto ao mesmo tempo: quem grava avisoAtraso no pedido (transação) é o único que envia.
+const _atrasoTentado = new Set();
+function _avisarAtrasoLigado() {
+  const c = config.tempoAutoCfg || {};
+  return c.ativo === true && c.avisarAtraso !== false;
+}
+function _talvezAvisarAtraso(p, sit, agora) {
+  if (!_avisarAtrasoLigado() || _atrasoTentado.has(p.id)) return;
+  const aviso = decidirAvisoAtraso(p, sit, agora);
+  if (!aviso || !p.cliente || !p.cliente.tel) return;
+  _atrasoTentado.add(p.id);
+  const ref = db.collection(`clientes/${slug}/pedidos`).doc(String(p.id));
+  db.runTransaction(async t => {
+    const s = await t.get(ref);
+    if (!s.exists || (s.data() || {}).avisoAtraso) return false;
+    t.update(ref, { avisoAtraso: { em: agora, ate: aviso.ate, atrasoMin: aviso.atrasoMin } });
+    return true;
+  }).then(ganhei => {
+    if (!ganhei) return;
+    p.avisoAtraso = { em: agora, ate: aviso.ate, atrasoMin: aviso.atrasoMin };
+    enviarWhatsAppBot(p.cliente.tel, mensagemAvisoAtraso(p, aviso), null, { tipo: 'atraso', pedidoId: p.id, nome: p.cliente.nome || '' });
+    notify(`⏰ Avisei o cliente do pedido ${p.id}: nova previsão até ${_hhmmDeMs(aviso.ate)}.`);
+  }).catch(e => { console.warn('[atraso] não reservei o aviso:', e && e.message); _atrasoTentado.delete(p.id); });
+}
 
 // Grava no pedido a previsão que vai na mensagem de confirmado: comanda e cronômetro passam a usar a
 // MESMA promessa. Só com o automático ligado e se o pedido ainda não tem uma (a do cardápio vale).
@@ -10125,7 +10230,17 @@ function _htmlTempoAuto() {
           <div class="tm-spin-unit">Pedido antes disso conta a partir daí</div>
         </div>
       </div>
-      <div style="font-size:12px;margin-top:8px;color:var(--text2)">${agoraTxt}</div>` : ''}
+      <div style="font-size:12px;margin-top:8px;color:var(--text2)">${agoraTxt}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+        <div>
+          <div style="font-size:12px;font-weight:700">⏰ Avisar o cliente se for atrasar</div>
+          <div style="font-size:11px;color:var(--text2);margin-top:2px">Uma mensagem só, antes de ele perguntar, com a nova previsão.</div>
+        </div>
+        <label class="toggle-switch" style="flex-shrink:0">
+          <input type="checkbox" ${_tv.auto_atraso !== false ? 'checked' : ''} onchange="_tv.auto_atraso=this.checked">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>` : ''}
     </div>`;
 }
 
@@ -10175,6 +10290,7 @@ function abrirModalTempo() {
   };
   const ta = tempoAutoCfg(config);
   _tv.auto_ativo = ta.ativo; _tv.auto_teto = ta.teto; _tv.auto_inicio = ta.inicioProducao;
+  _tv.auto_atraso = (config.tempoAutoCfg || {}).avisarAtraso !== false;
   _renderModalTempo();
   document.getElementById('tmOverlay').classList.add('show');
 }
@@ -10250,7 +10366,7 @@ function salvarModalTempo() {
   config.tempo_local    = `${_tv.local_min}-${_tv.local_max} min`;
   config.modos = { delivery: _tv.on_delivery !== false, retirada: _tv.on_retirada !== false, local: _tv.on_local !== false };
   config.tempoAutoCfg = Object.assign({}, config.tempoAutoCfg || {},
-    { ativo: _tv.auto_ativo === true, teto: _tv.auto_teto, inicioProducao: _tv.auto_inicio });
+    { ativo: _tv.auto_ativo === true, teto: _tv.auto_teto, inicioProducao: _tv.auto_inicio, avisarAtraso: _tv.auto_atraso !== false });
   saveConfig();
   _taUlt = null; _taAvisouTeto = false;
   _tempoAutoPublicar();

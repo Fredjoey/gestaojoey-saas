@@ -40,6 +40,7 @@ function montar(arquivo, nomes, extras) {
   vm.createContext(ctx);
   vm.runInContext(constante(SRC, 'TEMPO_AUTO_PADRAO'), ctx);
   if (SRC.indexOf('const RITMO_NOITE = {') >= 0) vm.runInContext(constante(SRC, 'RITMO_NOITE'), ctx);
+  if (SRC.indexOf('const AVISO_ATRASO = {') >= 0) vm.runInContext(constante(SRC, 'AVISO_ATRASO'), ctx);
   nomes.forEach(n => vm.runInContext(funcao(SRC, n), ctx));
   return ctx;
 }
@@ -48,7 +49,7 @@ const SP = (iso) => Date.parse(iso + '-03:00');
 const NOITE = SP('2026-11-07T21:00:00');
 
 const P = montar('painel.html', ['_hhmmParaMin', 'tempoAutoCfg', '_minDoDiaSP', '_hhmmDeMs', '_passosFila', '_msDe', 'ritmoDaNoite', 'previsaoDelivery',
-  'tempoDeliveryAgora', 'filaCozinha', 'previsaoDoPedido', 'linhasPrevisaoMsg']);
+  'tempoDeliveryAgora', 'filaCozinha', 'previsaoDoPedido', 'linhasPrevisaoMsg', 'situacaoDoPedido', 'fimDaPromessa', 'decidirAvisoAtraso', 'mensagemAvisoAtraso']);
 const C = montar('cardapio.html', ['_hhmmParaMin', 'tempoAutoCfg', '_minDoDiaSP', 'tempoDeliveryAgora', '_previsaoParaGravar'],
   { CONFIG: {} });
 const cfgPadrao = vm.runInContext('TEMPO_AUTO_PADRAO', P);
@@ -181,6 +182,42 @@ ok('delivery cozinha vazia', P.linhasPrevisaoMsg({ entrega: 'delivery' }, pv, 0)
 ok('retirada: sem contar fila', P.linhasPrevisaoMsg({ entrega: 'retirada' }, pv, 6), '⏱️ Pronto para retirar: entre 21h05 e 21h15');
 ok('sem previsão: nada', P.linhasPrevisaoMsg({ entrega: 'delivery' }, null, 6), '');
 ok('no local: nada', P.linhasPrevisaoMsg({ entrega: 'local' }, pv, 6), '');
+
+console.log('\n=== 9) situação de um pedido agora (o que o robô vai saber) ===');
+{
+  const t0 = SP('2026-11-08T20:00:00');
+  const meu = { id: 'm', entrega: 'delivery', status: 'producao', ts: t0, geoDistLojaKm: 0.8, cliente: { nome: 'Maria Silva', tel: '21999990000' } };
+  const s0 = P.situacaoDoPedido(meu, [meu], t0, cfgPadrao, 1);
+  ok('entrou agora, cozinha vazia: sai em 27 + 2 de trajeto', [s0.naFrente, (s0.chegaEm - t0) / 60000], [0, 29]);
+  const frente = [1, 2, 3].map(i => ({ id: 'a' + i, entrega: 'delivery', status: 'producao', ts: t0 - i * 60000 }));
+  const s3 = P.situacaoDoPedido(meu, frente.concat([meu]), t0, cfgPadrao, 1);
+  ok('3 na frente: 27 + 12,6 + 2', [s3.naFrente, Math.round((s3.chegaEm - t0) / 60000)], [3, 42]);
+  const atras = P.situacaoDoPedido(meu, frente.concat([meu]), t0 + 50 * 60000, cfgPadrao, 1);
+  ok('passou da hora e segue na cozinha: agora + 4,2×3 + 5 + trajeto', Math.round((atras.chegaEm - (t0 + 50 * 60000)) / 60000), 20);
+  const pronto = Object.assign({}, meu, { status: 'pronto', prontoEm: t0 + 40 * 60000 });
+  ok('pronto esperando motoboy: agora + 3 + trajeto', Math.round((P.situacaoDoPedido(pronto, [pronto], t0 + 45 * 60000, cfgPadrao, 1).chegaEm - (t0 + 45 * 60000)) / 60000), 5);
+  ok('já saiu: fora', P.situacaoDoPedido(Object.assign({}, meu, { status: 'entregue', saiuParaEntregaEm: t0 + 30 * 60000 }), [], t0 + 40 * 60000, cfgPadrao, 1), null);
+  ok('retirada: fora', P.situacaoDoPedido(Object.assign({}, meu, { entrega: 'retirada' }), [], t0, cfgPadrao, 1), null);
+  ok('cancelado: fora', P.situacaoDoPedido(Object.assign({}, meu, { status: 'cancelado' }), [], t0, cfgPadrao, 1), null);
+  ok('mesa: fora', P.situacaoDoPedido(Object.assign({}, meu, { mesa: 'mesa-2' }), [], t0, cfgPadrao, 1), null);
+
+  console.log('\n=== 10) aviso de atraso ===');
+  const comPromessa = Object.assign({}, meu, { previsao: { de: 30, ate: 40, base: t0, auto: true } });
+  ok('fim da promessa', (P.fimDaPromessa(comPromessa) - t0) / 60000, 40);
+  ok('depois do aviso vale o horário novo', P.fimDaPromessa(Object.assign({}, comPromessa, { avisoAtraso: { ate: t0 + 55 * 60000 } })) - t0, 55 * 60000);
+  const sit = (chegaMin, extra) => Object.assign({ naFrente: 2, pronto: false, chegaEm: t0 + chegaMin * 60000 }, extra || {});
+  ok('chega 4 min depois: dentro da tolerância, sem aviso', P.decidirAvisoAtraso(comPromessa, sit(44), t0 + 30 * 60000), null);
+  const av = P.decidirAvisoAtraso(comPromessa, sit(47), t0 + 30 * 60000);
+  ok('chega 7 min depois: avisa, novo horário = 47 + 5 → 55', [(av.ate - t0) / 60000, av.atrasoMin], [55, 15]);
+  ok('já avisado: não avisa de novo', P.decidirAvisoAtraso(Object.assign({}, comPromessa, { avisoAtraso: { ate: t0 } }), sit(70), t0), null);
+  ok('pedido ainda não confirmado: não avisa', P.decidirAvisoAtraso(Object.assign({}, comPromessa, { status: 'novo' }), sit(70), t0), null);
+  ok('sem promessa gravada: não avisa', P.decidirAvisoAtraso(meu, sit(70), t0), null);
+  ok('sem situação (já saiu): não avisa', P.decidirAvisoAtraso(comPromessa, null, t0), null);
+  const msgC = P.mensagemAvisoAtraso({ id: '36843', cliente: { nome: 'Caio Souza' } }, { ate: SP('2026-11-08T21:40:00'), pronto: false });
+  ok('mensagem: cozinha cheia', msgC, '⏰ Oi, Caio! A cozinha encheu e seu pedido *36843* vai atrasar um pouquinho.\nNova previsão de entrega: até 21h40.\nDesculpa pela espera! 🙏');
+  const msgP = P.mensagemAvisoAtraso({ id: '1', cliente: {} }, { ate: SP('2026-11-08T21:40:00'), pronto: true });
+  ok('mensagem: pronto esperando entregador, sem nome', msgP.split('\n')[0], '⏰ Oi! Seu pedido *1* já está pronto e vai sair com o próximo entregador.');
+}
 
 console.log(`\n${total - falhas}/${total} ok${falhas ? ` — ${falhas} FALHA(S)` : ''}`);
 process.exit(falhas ? 1 : 0);
