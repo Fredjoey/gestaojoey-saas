@@ -828,3 +828,23 @@ coordenada do celular JUNTO com o endereço digitado — não o substitui. Campo
   fica a mais de **300 m** do GPS.
 - **Privacidade:** é a casa do cliente ao metro. O assessor (joey-secretário) só mostra `gps*` no nível
   `endereco` — a projeção de pedido de lá virou lista do que PODE sair (03/10). A Joey IA já projetava.
+
+## Previsão automática do delivery (nov/2026)
+
+Pedido do Fred: o tempo do delivery sair da fila real da cozinha, e o robô responder "vai demorar?" com isso.
+Tudo em `painel.html`, bloco "Previsão automática do delivery"; testes em `testes/previsao-tempo.js`.
+
+- **Conta** (calibrada em 513 deliveries de 19h em diante, 09/10–08/11): `27 + 4,2 × fila` (metade do passo acima
+  de 10) + trajeto pela distância + 5 min de margem; a faixa TERMINA nesse número. Fila = delivery/retirada em
+  análise ou produção — **mesa fora** (o "pronto" da mesa é marcado no fechamento da conta).
+- **Ritmo da noite**: deliveries que saíram na última hora contra a conta base; só BAIXA o tempo.
+- **Quem calcula é o painel** (só ele vê os pedidos) e publica em `config/loja.tempoAuto` — inclusive
+  `pedidos: { id: { naFrente, chegaEm } }` para o robô. config/loja é PÚBLICO: nada de cliente nesse mapa.
+  Publicação com mais de `validadeMin` (10) volta para o tempo digitado — painel fechado nunca congela número.
+- **Promessa gravada no pedido** (`previsao: { de, ate, base, auto }`): o cardápio grava ao criar; o painel grava
+  ao confirmar se faltar. Mensagem de confirmado, comanda e cronômetro do card usam ela.
+- **Aviso de atraso** (`avisoAtraso` no pedido): uma vez por pedido, reservado por transação (vários painéis
+  abertos), quando a chegada prevista passa da promessa por mais de 5 min.
+- **Desligado = como antes**, em tudo: `tempoAutoCfg.ativo` falso (padrão) ou ⏸ Manual no topo do painel.
+- `TEMPO_AUTO_PADRAO`, `_hhmmParaMin`, `tempoAutoCfg`, `_minDoDiaSP`, `tempoDeliveryAgora` têm **cópias idênticas**
+  no `cardapio.html` e no `joeyapi/src/tempoEntrega.js` — os testes dos dois repos conferem.
