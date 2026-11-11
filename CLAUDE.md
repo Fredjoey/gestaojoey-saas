@@ -65,6 +65,8 @@ Página de teste do cardápio "rede social" (um prato por tela, abertura com o g
   `updateCartBtn`, `bnavIr`, `addToCartFromModal`, `renderStepCart`) sem mudar o que fazem.
 - Tudo no feed é prefixado com `fd`/`#fd` (CSS e ids) para não esbarrar nas classes do cardápio.
 - Rewrite `/novo → /novo.html` em `pedidos-joey`, `pedidos-joey-painel` e `gestaojoey-painel`.
+- Ordem do feed: categorias de lanche primeiro, o resto na ordem do gestor. Bebidas viram UMA tela em
+  lista (`emLista`), com o + direto. A abertura tem um botão grande de busca (abre o "Ver tudo").
 - "Combina com": lanche → 1ª porção (prefere "Fritas") + 1ª bebida (prefere "Coca"), na ordem do
   gestor; pizza/massa → só a bebida; nada que já esteja no carrinho.
 - Para virar o cardápio principal: trocar o rewrite `/` (e o `**` do gestaojoey-painel) para o
