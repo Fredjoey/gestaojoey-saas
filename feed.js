@@ -1,0 +1,337 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Cardápio em formato FEED (/novo) — camada por cima do cardapio.html.
+   Carregado só pelo novo.html (gerado por scripts/gerar-novo.js a partir do cardapio.html).
+
+   O que é do feed: a vitrine (um prato por tela), a abertura, "Ver tudo" com busca,
+   o "Combina com" depois de adicionar, e dois extras no carrinho (lixeira e "Faltou a bebida?").
+   O que continua sendo do cardápio, sem mudança: dados do Firebase, modal do produto
+   (adicionais, grupos obrigatórios, observação), carrinho, checkout, PIX, gravação do pedido,
+   "Meus pedidos" e perfil da loja. O feed só CHAMA essas funções.
+   ───────────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+
+  var IC = {
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l6 6-6 6"/><path d="M20 11H11a7 7 0 0 0-7 7v1"/></svg>',
+    bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>',
+    lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>',
+    grade: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></svg>',
+    lixo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>'
+  };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var brl = function (v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ','); };
+
+  // Nomes curtos nas pílulas (o nome da categoria no sistema continua o mesmo)
+  var CAT_CURTA = { 'Acompanhamento': 'Porções', 'Bebida não-alcoólica': 'Bebidas', 'Bebida Alcoólica': 'Cervejas e drinks' };
+  var catNome = function (c) { return CAT_CURTA[c] || c; };
+  var ehPorcao = function (c) { return /acompanh|porç|porc/i.test(c || ''); };
+  var ehBebida = function (c) { return /bebida|drink|suco|refri/i.test(c || ''); };
+  var ehLanche = function (c) { return /burger|hamb|lanche|sandu/i.test(c || ''); };
+  var ehPrincipal = function (c) { return !ehPorcao(c) && !ehBebida(c) && !/sobremesa|doce/i.test(c || ''); };
+
+  function produto(id) { return CARDAPIO.find(function (p) { return String(p.id) === String(id); }); }
+  function temOpcoes(p) { return (p.adicionais && p.adicionais.length) || (p.adicionaisGrupos && p.adicionaisGrupos.length); }
+  function precisaEscolher(p) { return (p.adicionaisGrupos || []).some(function (g) { return Number(g.min || 0) > 0 || g.obrigatorio === true; }); }
+
+  // Mesma ordem do cardápio: categorias do gestor, e dentro delas a ordem de produtos (config/prodOrdem)
+  function produtosEmOrdem() {
+    var out = [];
+    CATEGORIAS.forEach(function (cat) {
+      var prods = CARDAPIO.filter(function (p) { return p.categoria === cat; });
+      var ord = _prodOrdem[cat];
+      if (ord && ord.length) prods.sort(function (a, b) {
+        var ia = ord.indexOf(String(a.id)), ib = ord.indexOf(String(b.id));
+        if (ia === -1 && ib === -1) return 0; if (ia === -1) return 1; if (ib === -1) return -1; return ia - ib;
+      });
+      out = out.concat(prods);
+    });
+    return out;
+  }
+
+  // ── Monta a estrutura fixa ──
+  var raiz = document.createElement('div');
+  raiz.id = 'fd';
+  raiz.className = 'fd-naAbertura';
+  raiz.innerHTML =
+    '<div class="fd-top"><div class="fd-brand"><div class="fd-logo" id="fdLogo">JOEY</div>' +
+    '<button class="fd-tbtn" type="button" id="fdTudo">' + IC.grade + 'Ver tudo</button></div>' +
+    '<nav class="fd-pills" id="fdPills" aria-label="Categorias"></nav></div>' +
+    '<main class="fd-feed fd-nudge" id="fdFeed"></main>' +
+    '<div class="fd-toast" id="fdToast"></div>' +
+    '<div class="fd-veil" id="fdVeil" hidden></div>' +
+    '<section class="fd-sheet" id="fdSheet" hidden></section>' +
+    '<section class="fd-grade" id="fdGrade" hidden></section>';
+  document.body.appendChild(raiz);
+  var feed = document.getElementById('fdFeed'), pills = document.getElementById('fdPills');
+  var sheet = document.getElementById('fdSheet'), veil = document.getElementById('fdVeil'), grade = document.getElementById('fdGrade');
+
+  // controles de música do cardápio vão para o topo do feed (senão ficam por cima dos botões do prato)
+  var musica = document.getElementById('musicBar');
+  if (musica) document.querySelector('#fd .fd-brand').insertBefore(musica, document.getElementById('fdTudo'));
+
+  var tt;
+  function avisar(txt) { var t = document.getElementById('fdToast'); t.textContent = txt; t.classList.add('fd-show'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('fd-show'); }, 1500); }
+
+  // ── Abertura ──
+  function htmlStatus() {
+    var aberto = estaAberto(), m = (typeof _modosAtivos === 'function') ? _modosAtivos() : { delivery: true, retirada: true, local: true };
+    var t = tempoDeliveryAgora(CONFIG, Date.now());
+    var s = aberto ? '<span class="fd-st fd-aberto">Aberto agora</span>' : '<span class="fd-st fd-fechado">⛔ ' + esc(proximoAbertura()) + '</span>';
+    if (m.retirada) s += '<span class="fd-st">🏠 Retirada ' + esc(CONFIG.tempo_retirada) + '</span>';
+    if (m.delivery) s += '<span class="fd-st">🛵 Delivery ' + esc(t.texto) + (t.auto ? ' <small>· pela fila da cozinha</small>' : '') + '</span>';
+    return s;
+  }
+  function htmlSub() {
+    var p = [], h = horarioHoje();
+    if (h) p.push('🕐 Hoje: ' + h);
+    if (CONFIG.pedidoMinimo > 0) p.push('Pedido mín. ' + brl(CONFIG.pedidoMinimo));
+    return p.join(' · ');
+  }
+  function miniBotao(p) {
+    return '<button type="button" data-fd-ir="' + esc(p.id) + '">' + (p.foto ? '<img src="' + esc(p.foto) + '" alt="">' : '<span class="fd-e">' + esc(p.emoji) + '</span>') + '<span>' + esc(p.nome) + '</span></button>';
+  }
+  function htmlCartao() {
+    var repetir = (typeof _pecaDeNovoIds !== 'undefined' ? _pecaDeNovoIds : []).map(produto).filter(Boolean).slice(0, 4);
+    if (repetir.length) return '<div class="fd-card"><span class="fd-k">🔄 Peça de novo</span><div class="fd-mini">' + repetir.map(miniBotao).join('') + '</div></div>';
+    var d = CONFIG.destaque && produto(CONFIG.destaque);
+    if (d) return '<div class="fd-card"><span class="fd-k">⭐ Em destaque</span><div class="fd-mini">' + miniBotao(d) + '</div></div>';
+    return '';
+  }
+  function atualizarAbertura() {
+    var st = document.getElementById('fdStatus'); if (st) st.innerHTML = htmlStatus();
+    var sb = document.getElementById('fdSub'); if (sb) { var t = htmlSub(); sb.textContent = t; sb.hidden = !t; }
+    var cd = document.getElementById('fdCartao'); if (cd) cd.innerHTML = htmlCartao();
+    var lg = document.getElementById('fdLogo'); if (lg) lg.textContent = CONFIG.nome || 'Joey';
+    var h1 = document.getElementById('fdH1'); if (h1) h1.textContent = CONFIG.nome || 'Joey';
+  }
+
+  // ── Feed ──
+  var ordem = [], atual = null;
+  var favoritos = (function () { try { return JSON.parse(localStorage.getItem('fd_favoritos_' + slug) || '[]'); } catch (e) { return []; } })();
+  function salvarFavoritos() { try { localStorage.setItem('fd_favoritos_' + slug, JSON.stringify(favoritos)); } catch (e) {} }
+
+  function htmlSlide(p, k) {
+    var link = location.origin + location.pathname;
+    var foto = p.foto ? '<img src="' + esc(p.foto) + '" alt="' + esc(p.nome) + '"' + (k > 2 ? ' loading="lazy"' : '') + '>' : '<span class="fd-emo">' + esc(p.emoji) + '</span>';
+    var salvo = favoritos.indexOf(String(p.id)) >= 0;
+    return '<section class="fd-slide' + (k === 0 ? ' fd-primeiro' : '') + '" data-fd-id="' + esc(p.id) + '" data-fd-cat="' + esc(p.categoria) + '">' +
+      (k === 0 ? '<div class="fd-peek"><span>' + IC.up + ' Deslize para ver os pratos</span></div>' : '') +
+      '<div class="fd-bg"' + (p.foto ? ' style="background-image:url(\'' + esc(p.foto) + '\')"' : '') + '></div>' +
+      '<div class="fd-frame">' + foto + '</div>' +
+      '<div class="fd-info">' + (String(CONFIG.destaque) === String(p.id) ? '<span class="fd-badge">⭐ Em destaque</span>' : '') +
+      '<div class="fd-cat">' + esc(catNome(p.categoria)) + '</div><h2 class="fd-nome">' + esc(p.nome) + '</h2>' +
+      (p.desc ? '<p class="fd-desc">' + esc(p.desc) + '</p>' : '') +
+      '<div class="fd-buy"><span class="fd-preco">' + brl(p.preco) + '</span><button class="fd-add" type="button" data-fd-add="' + esc(p.id) + '">' + IC.plus + ' Adicionar</button></div></div>' +
+      '<div class="fd-rail">' +
+      '<a class="fd-rb" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Olha esse ' + p.nome + ' do ' + (CONFIG.nome || 'Joey') + ' 😍 ' + brl(p.preco) + ' · ' + link) + '" aria-label="Enviar ' + esc(p.nome) + ' no WhatsApp"><span class="fd-ic">' + IC.share + '</span><span>Enviar</span></a>' +
+      '<button class="fd-rb' + (salvo ? ' fd-salvo' : '') + '" type="button" data-fd-salvar="' + esc(p.id) + '" aria-label="Guardar ' + esc(p.nome) + '"><span class="fd-ic">' + IC.heart + '</span><span>Guardar</span></button>' +
+      '<button class="fd-rb" type="button" data-fd-sacola aria-label="Abrir sacola"><span class="fd-ic">' + IC.bag + '</span><span>Sacola</span><span class="fd-n" hidden></span></button>' +
+      '</div></section>';
+  }
+
+  var io = new IntersectionObserver(function (en) {
+    en.forEach(function (x) { if (x.isIntersecting && x.intersectionRatio > .6) definir(x.target); });
+  }, { root: feed, threshold: [.6] });
+
+  var ultimaAssinatura = '';
+  function montarFeed() {
+    // renderProducts() roda a cada item adicionado; só remonta o feed se o CARDÁPIO mudou
+    var novaOrdem = produtosEmOrdem();
+    var assinatura = JSON.stringify([CATEGORIAS, CONFIG.destaque, CONFIG.bannerUrl, CONFIG.nome,
+      novaOrdem.map(function (p) { return [p.id, p.nome, p.preco, p.foto, p.desc, p.categoria]; })]);
+    if (assinatura === ultimaAssinatura) { atualizarAbertura(); contarSacola(); return; }
+    ultimaAssinatura = assinatura;
+    var lembrar = atual && atual.dataset.fdId;
+    io.disconnect();
+    ordem = novaOrdem;
+    var bg = CONFIG.bannerUrl || '/joey_header.jpg';
+    feed.innerHTML =
+      '<section class="fd-slide fd-intro" data-fd-cat="">' +
+      '<div class="fd-bg" style="background-image:url(\'' + esc(bg) + '\')"></div>' +
+      '<button class="fd-info-btn" type="button" data-fd-loja aria-label="Sobre a loja">i</button>' +
+      '<div class="fd-led"></div>' +
+      '<div class="fd-in"><div class="fd-status" id="fdStatus"></div><div class="fd-sub" id="fdSub"></div>' +
+      '<h1 class="fd-h1" id="fdH1">JOEY</h1><div id="fdCartao"></div></div></section>' +
+      ordem.map(htmlSlide).join('');
+    pills.innerHTML = CATEGORIAS.map(function (c) { return '<button class="fd-pill" type="button" data-fd-cat-ir="' + esc(c) + '">' + esc(catNome(c)) + '</button>'; }).join('');
+    atualizarAbertura();
+    contarSacola();
+    feed.querySelectorAll('.fd-slide').forEach(function (s) { io.observe(s); });
+    if (lembrar) { var v = feed.querySelector('.fd-slide[data-fd-id="' + CSS.escape(lembrar) + '"]'); if (v) v.scrollIntoView(); }
+  }
+  var agendado = null;
+  function agendarFeed() { clearTimeout(agendado); agendado = setTimeout(montarFeed, 120); }
+
+  function definir(s) {
+    if (atual) atual.classList.remove('fd-on');
+    atual = s; s.classList.add('fd-on');
+    raiz.classList.toggle('fd-naAbertura', s.classList.contains('fd-intro'));
+    var cat = s.dataset.fdCat;
+    pills.querySelectorAll('.fd-pill').forEach(function (p) { p.classList.toggle('fd-ativo', !!cat && p.dataset.fdCatIr === cat); });
+    var on = pills.querySelector('.fd-ativo'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }
+  function irPara(sel) { var t = feed.querySelector(sel); if (t) t.scrollIntoView({ behavior: 'smooth' }); }
+
+  function contarSacola() {
+    var n = cart.reduce(function (s, i) { return s + i.qty; }, 0);
+    feed.querySelectorAll('[data-fd-sacola] .fd-n').forEach(function (b) { b.textContent = n; b.hidden = !n; });
+  }
+
+  // ── "Combina com": oferece só o que falta (lanche → porção e bebida; outros pratos → bebida) ──
+  function primeiroDe(teste, preferir) {
+    var lista = ordem.filter(function (p) { return teste(p.categoria); });
+    return (preferir && lista.find(function (p) { return preferir.test(p.nome); })) || lista[0];
+  }
+  function temNoCarrinho(teste) { return cart.some(function (i) { var p = produto(i.id); return p && teste(p.categoria); }); }
+  function sugestoesPara(p) {
+    if (!p || !ehPrincipal(p.categoria)) return [];
+    var c = [];
+    var porcao = primeiroDe(ehPorcao, /fritas/i), bebida = primeiroDe(ehBebida, /coca/i);
+    if (ehLanche(p.categoria) && porcao && !temNoCarrinho(ehPorcao)) c.push(porcao);
+    if (bebida && !temNoCarrinho(ehBebida)) c.push(bebida);
+    return c;
+  }
+  function abrirSheet(html) { sheet.innerHTML = '<div class="fd-grab"></div>' + html; sheet.hidden = false; veil.hidden = false; sheet.scrollTop = 0; }
+  function fecharSheet() { sheet.hidden = true; veil.hidden = true; }
+  function depoisDeAdicionar(p) {
+    contarSacola();
+    var c = sugestoesPara(p);
+    if (!c.length) { avisar('Adicionado à sacola'); return; }
+    var titulo = /pizza/i.test(p.categoria) ? 'a sua pizza ' + p.nome : (/massa/i.test(p.categoria) ? 'a sua ' + p.nome : 'o seu ' + p.nome);
+    var txt = c.length > 1 ? 'Uma porção e uma bebida para acompanhar.' : (ehPorcao(c[0].categoria) ? 'Uma porção para acompanhar.' : 'Uma bebida gelada para acompanhar.');
+    abrirSheet('<h2>Combina com ' + esc(titulo) + '</h2><p>' + txt + '</p>' +
+      '<div class="fd-combo' + (c.length === 1 ? ' fd-um' : '') + '">' + c.map(function (i) {
+        return '<button class="fd-cb" type="button" data-fd-combo="' + esc(i.id) + '" aria-pressed="false"><span class="fd-mais" aria-hidden="true"></span>' +
+          (i.foto ? '<img src="' + esc(i.foto) + '" alt="">' : '<span class="fd-e">' + esc(i.emoji) + '</span>') +
+          '<div><b>' + esc(i.nome) + '</b><span>+ ' + brl(i.preco) + '</span></div></button>';
+      }).join('') + '</div>' +
+      '<p class="fd-dica">Toque para adicionar · toque de novo para tirar</p>' +
+      '<div class="fd-fim" id="fdComboFim"><button class="fd-ghost" type="button" data-fd-fechar>Agora não, obrigado</button></div>');
+  }
+  function addSimples(id) { quickAdd(id); contarSacola(); }
+  function tirarUm(id) {
+    for (var k = cart.length - 1; k >= 0; k--) {
+      var i = cart[k];
+      if (String(i.id) === String(id) && !(i.adicionais && i.adicionais.length)) { i.qty -= 1; if (i.qty <= 0) cart.splice(k, 1); break; }
+    }
+    updateCartBtn(); renderProducts();
+  }
+
+  // ── Ver tudo ──
+  function desenharGrade(filtro) {
+    var f = (filtro || '').trim().toLowerCase();
+    var corpo = CATEGORIAS.map(function (c) {
+      var l = ordem.filter(function (p) { return p.categoria === c && (!f || (p.nome + ' ' + (p.desc || '')).toLowerCase().indexOf(f) >= 0); });
+      if (!l.length) return '';
+      return '<div class="fd-g-cat">' + esc(catNome(c)) + '</div><div class="fd-tiles">' + l.map(function (p) {
+        return '<button class="fd-tile" type="button" data-fd-ir="' + esc(p.id) + '">' + (p.foto ? '<img src="' + esc(p.foto) + '" alt="" loading="lazy">' : esc(p.emoji)) +
+          '<span>' + esc(p.nome) + '<i>' + brl(p.preco) + '</i></span></button>';
+      }).join('') + '</div>';
+    }).join('');
+    document.getElementById('fdGBody').innerHTML = corpo || '<div class="fd-vazio">Nada com “' + esc(filtro) + '” no cardápio.</div>';
+  }
+  function abrirGrade() {
+    grade.innerHTML = '<div class="fd-g-head"><div class="fd-g-row"><h2>Cardápio</h2><button class="fd-tbtn" type="button" data-fd-fechar-grade>Fechar</button></div>' +
+      '<label class="fd-busca">' + IC.lupa + '<input id="fdBusca" type="search" placeholder="Buscar: bacon, pizza, coca…" autocomplete="off"></label></div><div class="fd-g-body" id="fdGBody"></div>';
+    desenharGrade(''); grade.hidden = false;
+  }
+
+  // ── Toques ──
+  raiz.addEventListener('click', function (e) {
+    var t = e.target;
+    // na abertura, tocar no prato que aparece embaixo leva até ele
+    var pr = t.closest('.fd-primeiro');
+    if (pr && raiz.classList.contains('fd-naAbertura')) { e.preventDefault(); pr.scrollIntoView({ behavior: 'smooth' }); return; }
+    var a = t.closest('[data-fd-add]');
+    if (a) {
+      var p = produto(a.dataset.fdAdd); if (!p) return;
+      if (temOpcoes(p)) { openProduct(p.id); return; }      // modal do cardápio: adicionais, grupos, observação
+      addSimples(p.id); depoisDeAdicionar(p); return;
+    }
+    var sv = t.closest('[data-fd-salvar]');
+    if (sv) {
+      var id = sv.dataset.fdSalvar, k = favoritos.indexOf(id);
+      if (k >= 0) favoritos.splice(k, 1); else favoritos.push(id);
+      salvarFavoritos(); sv.classList.toggle('fd-salvo', k < 0); avisar(k < 0 ? 'Guardado nos favoritos' : 'Removido dos favoritos'); return;
+    }
+    if (t.closest('[data-fd-sacola]')) { openCart(); return; }
+    if (t.closest('[data-fd-loja]')) { openInfoLoja(); return; }
+    var ci = t.closest('[data-fd-cat-ir]');
+    if (ci) { irPara('.fd-slide[data-fd-id][data-fd-cat="' + CSS.escape(ci.dataset.fdCatIr) + '"]'); return; }
+    var ir = t.closest('[data-fd-ir]');
+    if (ir) { grade.hidden = true; fecharSheet(); irPara('.fd-slide[data-fd-id="' + CSS.escape(ir.dataset.fdIr) + '"]'); return; }
+    if (t.closest('#fdTudo')) { abrirGrade(); return; }
+    if (t.closest('[data-fd-fechar-grade]')) { grade.hidden = true; return; }
+    var cb = t.closest('[data-fd-combo]');
+    if (cb) {
+      var cid = cb.dataset.fdCombo, on = !cb.classList.contains('fd-ok');
+      if (on) addSimples(cid); else { tirarUm(cid); contarSacola(); }
+      cb.classList.toggle('fd-ok', on); cb.setAttribute('aria-pressed', on);
+      var pc = produto(cid);
+      cb.querySelector(':scope > div > span').textContent = on ? '✓ na sacola' : '+ ' + brl(pc ? pc.preco : 0);
+      document.getElementById('fdComboFim').innerHTML = sheet.querySelector('.fd-cb.fd-ok')
+        ? '<button class="fd-big" type="button" data-fd-ver-sacola><span>Pronto, ver minha sacola</span><span>' + brl(cartTotal()) + '</span></button><button class="fd-ghost" type="button" data-fd-fechar>Continuar escolhendo</button>'
+        : '<button class="fd-ghost" type="button" data-fd-fechar>Agora não, obrigado</button>';
+      return;
+    }
+    if (t.closest('[data-fd-ver-sacola]')) { fecharSheet(); openCart(); return; }
+    if (t.closest('[data-fd-fechar]') || t === veil) { fecharSheet(); return; }
+  }, true);
+  grade.addEventListener('input', function (e) { if (e.target.id === 'fdBusca') desenharGrade(e.target.value); });
+  ['touchstart', 'wheel', 'pointerdown'].forEach(function (ev) { feed.addEventListener(ev, function () { feed.classList.remove('fd-nudge'); }, { once: true, passive: true }); });
+  ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
+
+  // ── Ganchos nas funções do cardápio (o comportamento delas não muda; o feed só acompanha) ──
+  var _renderProducts = renderProducts;
+  renderProducts = function () { _renderProducts.apply(this, arguments); agendarFeed(); };
+  var _atualizarStatusLoja = atualizarStatusLoja;
+  atualizarStatusLoja = function () { _atualizarStatusLoja.apply(this, arguments); atualizarAbertura(); };
+  var _renderPecaDeNovo = renderPecaDeNovo;
+  renderPecaDeNovo = function () { _renderPecaDeNovo.apply(this, arguments); atualizarAbertura(); };
+  var _updateCartBtn = updateCartBtn;
+  updateCartBtn = function () { _updateCartBtn.apply(this, arguments); contarSacola(); };
+  var _bnavIr = bnavIr;
+  bnavIr = function (tab) { _bnavIr.apply(this, arguments); if (tab === 'inicio') { grade.hidden = true; fecharSheet(); feed.scrollTo({ top: 0, behavior: 'smooth' }); } };
+
+  // Adicionar pelo modal do produto: se entrou no carrinho, fecha o modal e oferece o "Combina com"
+  var _addToCartFromModal = addToCartFromModal;
+  addToCartFromModal = function () {
+    var antes = JSON.stringify(cart), p = produtorModal;
+    _addToCartFromModal.apply(this, arguments);
+    if (JSON.stringify(cart) !== antes) { closeProduct(); depoisDeAdicionar(p); }
+  };
+
+  // Carrinho: lixeira em cada item e "Faltou a bebida?" (o resto é o carrinho de sempre)
+  var _renderStepCart = renderStepCart;
+  renderStepCart = function (el) {
+    _renderStepCart.apply(this, arguments);
+    if (!cart.length) return;
+    el.querySelectorAll('.cart-item').forEach(function (linha, idx) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'fd-lixo'; b.setAttribute('aria-label', 'Excluir ' + (cart[idx] ? cart[idx].nome : 'item'));
+      b.innerHTML = IC.lixo;
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        cart.splice(idx, 1); updateCartBtn(); renderProducts();
+        if (cart.length) renderCartContent(); else closeCart();
+      });
+      linha.appendChild(b);
+    });
+    var temPrato = cart.some(function (i) { var p = produto(i.id); return p && ehPrincipal(p.categoria); });
+    var bebida = primeiroDe(ehBebida, /coca/i);
+    if (temPrato && bebida && !temNoCarrinho(ehBebida)) {
+      var box = document.createElement('div');
+      box.className = 'fd-faltou';
+      box.innerHTML = (bebida.foto ? '<img src="' + esc(bebida.foto) + '" alt="">' : '<span class="fd-e">' + esc(bebida.emoji) + '</span>') +
+        '<span><b>Faltou a bebida?</b>' + esc(bebida.nome) + ' · ' + brl(bebida.preco) + '</span><button type="button">+ Adicionar</button>';
+      box.querySelector('button').addEventListener('click', function () { addSimples(bebida.id); renderCartContent(); avisar('Adicionado à sacola'); });
+      var tot = el.querySelector('.cart-total');
+      if (tot) tot.parentNode.insertBefore(box, tot); else el.appendChild(box);
+    }
+  };
+
+  montarFeed();
+})();

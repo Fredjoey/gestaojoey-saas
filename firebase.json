@@ -117,6 +117,10 @@
           "destination": "/fila.html"
         },
         {
+          "source": "/novo",
+          "destination": "/novo.html"
+        },
+        {
           "source": "/entregador/**",
           "destination": "/entregador.html"
         },
@@ -242,6 +246,10 @@
         {
           "source": "/fila",
           "destination": "/fila.html"
+        },
+        {
+          "source": "/novo",
+          "destination": "/novo.html"
         },
         {
           "source": "/entregador/**",
@@ -375,6 +383,10 @@
         {
           "source": "/fila",
           "destination": "/fila.html"
+        },
+        {
+          "source": "/novo",
+          "destination": "/novo.html"
         },
         {
           "source": "/entregador/**",

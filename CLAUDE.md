@@ -51,6 +51,25 @@ certo** (para o Fred, `sistema-joey`).
 arquivo DESTE repositório. O `gestao-joey.html` do legado parou em 06/10/2026: subir de lá faria o
 site do Fred voltar um mês (sem a aba RH, a embalagem do insumo e a correção da Análise).
 
+## Cardápio em formato feed — `/novo` (em teste desde 11/11/2026)
+
+Página de teste do cardápio "rede social" (um prato por tela, abertura com o grafite e o JOEY em LED,
+"Ver tudo" com busca, "Combina com" depois de adicionar, lixeira e "Faltou a bebida?" no carrinho).
+
+- `novo.html` é **gerado**: `node scripts/gerar-novo.js` copia o `cardapio.html` inteiro e só
+  acrescenta `/feed.css` e `/feed.js`. **Não editar o `novo.html` à mão.** Mudou o `cardapio.html`?
+  Rode o script de novo antes do deploy, senão o `/novo` fica com o cardápio velho por baixo.
+- O feed é só a VITRINE. Modal do produto (adicionais, grupos), carrinho, checkout, PIX, gravação
+  do pedido, "Meus pedidos" e perfil da loja são as funções do próprio cardápio — o `feed.js` só as
+  chama e embrulha 7 delas (`renderProducts`, `atualizarStatusLoja`, `renderPecaDeNovo`,
+  `updateCartBtn`, `bnavIr`, `addToCartFromModal`, `renderStepCart`) sem mudar o que fazem.
+- Tudo no feed é prefixado com `fd`/`#fd` (CSS e ids) para não esbarrar nas classes do cardápio.
+- Rewrite `/novo → /novo.html` em `pedidos-joey`, `pedidos-joey-painel` e `gestaojoey-painel`.
+- "Combina com": lanche → 1ª porção (prefere "Fritas") + 1ª bebida (prefere "Coca"), na ordem do
+  gestor; pizza/massa → só a bebida; nada que já esteja no carrinho.
+- Para virar o cardápio principal: trocar o rewrite `/` (e o `**` do gestaojoey-painel) para o
+  `novo.html`, ou pôr os dois `<link>/<script>` direto no `cardapio.html`.
+
 ## iPhone (até 768px) — no ar desde 09/11/2026
 
 Tudo em dois blocos no `painel.html` e no `gestao-joey.html`: `<style id="mobile-iphone">` (só
