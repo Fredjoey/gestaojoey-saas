@@ -378,5 +378,28 @@
     }
   };
 
+  // PIX: se a tela ficar parada em "Gerando…" (o aviso em tempo real às vezes não chega no iPhone),
+  // busca o pedido direto no servidor a cada 3 s e mostra o QR Code / o "pago" com as funções do cardápio.
+  var _renderStepPix = renderStepPix, pixBusca = null;
+  renderStepPix = function (el) {
+    _renderStepPix.apply(this, arguments);
+    var id = ultimoPedido && ultimoPedido.id, tentativas = 0;
+    if (!id) return;
+    clearInterval(pixBusca);
+    pixBusca = setInterval(function () {
+      var area = document.getElementById('pixAreaConteudo');
+      if (!area || ++tentativas > 240) { clearInterval(pixBusca); return; }
+      var txt = area.textContent || '';
+      if (/confirmado|expirado|Não foi possível/i.test(txt)) { clearInterval(pixBusca); return; }
+      db.collection('clientes/' + slug + '/pedidos').doc(String(id)).get({ source: 'server' }).then(function (snap) {
+        var d = snap.data(), a2 = document.getElementById('pixAreaConteudo');
+        if (!d || !a2) return;
+        var t2 = a2.textContent || '';
+        if (d.pixStatus === 'pendente' && d.pixQrCodeBase64 && /Gerando/i.test(t2)) mostrarQrCodeCardapio(a2, d);
+        else if (d.pixStatus === 'pago' && !/confirmado/i.test(t2)) { if (pixExpiraTimer) { clearInterval(pixExpiraTimer); pixExpiraTimer = null; } mostrarPixPagoCardapio(a2, d); clearInterval(pixBusca); }
+      }).catch(function () {});
+    }, 3000);
+  };
+
   montarFeed();
 })();
