@@ -36,10 +36,16 @@
   function temOpcoes(p) { return (p.adicionais && p.adicionais.length) || (p.adicionaisGrupos && p.adicionaisGrupos.length); }
   function precisaEscolher(p) { return (p.adicionaisGrupos || []).some(function (g) { return Number(g.min || 0) > 0 || g.obrigatorio === true; }); }
 
-  // Mesma ordem do cardápio: categorias do gestor, e dentro delas a ordem de produtos (config/prodOrdem)
+  // Categorias que aparecem como UMA tela em lista (lata de refrigerante não precisa de tela cheia)
+  var emLista = function (c) { return ehBebida(c); };
+  // Ordem do feed: lanches primeiro (é o que mais sai); o resto na ordem do gestor (config/catOrdem)
+  function categoriasDoFeed() {
+    return CATEGORIAS.filter(ehLanche).concat(CATEGORIAS.filter(function (c) { return !ehLanche(c); }));
+  }
+  // Dentro de cada categoria, a ordem de produtos do gestor (config/prodOrdem)
   function produtosEmOrdem() {
     var out = [];
-    CATEGORIAS.forEach(function (cat) {
+    categoriasDoFeed().forEach(function (cat) {
       var prods = CARDAPIO.filter(function (p) { return p.categoria === cat; });
       var ord = _prodOrdem[cat];
       if (ord && ord.length) prods.sort(function (a, b) {
@@ -82,6 +88,7 @@
     var s = aberto ? '<span class="fd-st fd-aberto">Aberto agora</span>' : '<span class="fd-st fd-fechado">⛔ ' + esc(proximoAbertura()) + '</span>';
     if (m.retirada) s += '<span class="fd-st">🏠 Retirada ' + esc(CONFIG.tempo_retirada) + '</span>';
     if (m.delivery) s += '<span class="fd-st">🛵 Delivery ' + esc(t.texto) + (t.auto ? ' <small>· pela fila da cozinha</small>' : '') + '</span>';
+    s += '<button type="button" class="fd-st fd-st-info" data-fd-loja>ℹ️ Sobre a loja</button>';
     return s;
   }
   function htmlSub() {
@@ -132,6 +139,26 @@
       '</div></section>';
   }
 
+  function qtdNoCarrinho(id) { return cart.reduce(function (s, i) { return s + (String(i.id) === String(id) ? i.qty : 0); }, 0); }
+  function htmlSlideLista(cat, prods) {
+    return '<section class="fd-slide fd-lista" data-fd-cat="' + esc(cat) + '">' +
+      '<div class="fd-bg"' + (prods[0] && prods[0].foto ? ' style="background-image:url(\'' + esc(prods[0].foto) + '\')"' : '') + '></div>' +
+      '<div class="fd-lista-in"><div class="fd-cat">' + esc(catNome(cat)) + '</div><h2 class="fd-nome">' + (ehBebida(cat) ? 'Para beber' : esc(catNome(cat))) + '</h2>' +
+      '<div class="fd-itens">' + prods.map(function (p) {
+        var q = qtdNoCarrinho(p.id);
+        return '<div class="fd-item" data-fd-item="' + esc(p.id) + '">' +
+          (p.foto ? '<img src="' + esc(p.foto) + '" alt="" loading="lazy">' : '<span class="fd-e">' + esc(p.emoji) + '</span>') +
+          '<span class="fd-item-t"><b>' + esc(p.nome) + '</b><i>' + brl(p.preco) + '</i></span>' +
+          '<button type="button" class="fd-item-add' + (q ? ' fd-tem' : '') + '" data-fd-add="' + esc(p.id) + '" aria-label="Adicionar ' + esc(p.nome) + '">' + (q ? q : '+') + '</button></div>';
+      }).join('') + '</div></div></section>';
+  }
+  function atualizarListas() {
+    feed.querySelectorAll('.fd-item').forEach(function (el) {
+      var q = qtdNoCarrinho(el.dataset.fdItem), b = el.querySelector('.fd-item-add');
+      b.textContent = q ? q : '+'; b.classList.toggle('fd-tem', !!q);
+    });
+  }
+
   var io = new IntersectionObserver(function (en) {
     en.forEach(function (x) { if (x.isIntersecting && x.intersectionRatio > .6) definir(x.target); });
   }, { root: feed, threshold: [.6] });
@@ -151,12 +178,21 @@
     feed.innerHTML =
       '<section class="fd-slide fd-intro" data-fd-cat="">' +
       '<div class="fd-bg" style="background-image:url(\'' + esc(bg) + '\')"></div>' +
-      '<button class="fd-info-btn" type="button" data-fd-loja aria-label="Sobre a loja">i</button>' +
       '<div class="fd-led"></div>' +
       '<div class="fd-in"><div class="fd-status" id="fdStatus"></div><div class="fd-sub" id="fdSub"></div>' +
-      '<h1 class="fd-h1" id="fdH1">JOEY</h1><div id="fdCartao"></div></div></section>' +
-      ordem.map(htmlSlide).join('');
-    pills.innerHTML = CATEGORIAS.map(function (c) { return '<button class="fd-pill" type="button" data-fd-cat-ir="' + esc(c) + '">' + esc(catNome(c)) + '</button>'; }).join('');
+      '<h1 class="fd-h1" id="fdH1">JOEY</h1><div id="fdCartao"></div>' +
+      '<button type="button" class="fd-buscar" data-fd-buscar>' + IC.lupa + '<span>Buscar um prato ou ver o cardápio em lista</span></button></div></section>' +
+      (function () {
+        var html = '', k = 0;
+        categoriasDoFeed().forEach(function (cat) {
+          var prods = ordem.filter(function (p) { return p.categoria === cat; });
+          if (!prods.length) return;
+          if (emLista(cat)) { html += htmlSlideLista(cat, prods); k++; }
+          else prods.forEach(function (p) { html += htmlSlide(p, k++); });
+        });
+        return html;
+      })();
+    pills.innerHTML = categoriasDoFeed().map(function (c) { return '<button class="fd-pill" type="button" data-fd-cat-ir="' + esc(c) + '">' + esc(catNome(c)) + '</button>'; }).join('');
     atualizarAbertura();
     contarSacola();
     feed.querySelectorAll('.fd-slide').forEach(function (s) { io.observe(s); });
@@ -178,6 +214,7 @@
   function contarSacola() {
     var n = cart.reduce(function (s, i) { return s + i.qty; }, 0);
     feed.querySelectorAll('[data-fd-sacola] .fd-n').forEach(function (b) { b.textContent = n; b.hidden = !n; });
+    atualizarListas();
   }
 
   // ── "Combina com": oferece só o que falta (lanche → porção e bebida; outros pratos → bebida) ──
@@ -223,7 +260,7 @@
   // ── Ver tudo ──
   function desenharGrade(filtro) {
     var f = (filtro || '').trim().toLowerCase();
-    var corpo = CATEGORIAS.map(function (c) {
+    var corpo = categoriasDoFeed().map(function (c) {
       var l = ordem.filter(function (p) { return p.categoria === c && (!f || (p.nome + ' ' + (p.desc || '')).toLowerCase().indexOf(f) >= 0); });
       if (!l.length) return '';
       return '<div class="fd-g-cat">' + esc(catNome(c)) + '</div><div class="fd-tiles">' + l.map(function (p) {
@@ -233,10 +270,11 @@
     }).join('');
     document.getElementById('fdGBody').innerHTML = corpo || '<div class="fd-vazio">Nada com “' + esc(filtro) + '” no cardápio.</div>';
   }
-  function abrirGrade() {
+  function abrirGrade(focar) {
     grade.innerHTML = '<div class="fd-g-head"><div class="fd-g-row"><h2>Cardápio</h2><button class="fd-tbtn" type="button" data-fd-fechar-grade>Fechar</button></div>' +
       '<label class="fd-busca">' + IC.lupa + '<input id="fdBusca" type="search" placeholder="Buscar: bacon, pizza, coca…" autocomplete="off"></label></div><div class="fd-g-body" id="fdGBody"></div>';
     desenharGrade(''); grade.hidden = false;
+    if (focar) document.getElementById('fdBusca').focus();
   }
 
   // ── Toques ──
@@ -260,10 +298,17 @@
     if (t.closest('[data-fd-sacola]')) { openCart(); return; }
     if (t.closest('[data-fd-loja]')) { openInfoLoja(); return; }
     var ci = t.closest('[data-fd-cat-ir]');
-    if (ci) { irPara('.fd-slide[data-fd-id][data-fd-cat="' + CSS.escape(ci.dataset.fdCatIr) + '"]'); return; }
+    if (ci) { irPara('.fd-slide:not(.fd-intro)[data-fd-cat="' + CSS.escape(ci.dataset.fdCatIr) + '"]'); return; }
     var ir = t.closest('[data-fd-ir]');
-    if (ir) { grade.hidden = true; fecharSheet(); irPara('.fd-slide[data-fd-id="' + CSS.escape(ir.dataset.fdIr) + '"]'); return; }
-    if (t.closest('#fdTudo')) { abrirGrade(); return; }
+    if (ir) {
+      grade.hidden = true; fecharSheet();
+      var pp = produto(ir.dataset.fdIr);
+      if (feed.querySelector('.fd-slide[data-fd-id="' + CSS.escape(ir.dataset.fdIr) + '"]')) irPara('.fd-slide[data-fd-id="' + CSS.escape(ir.dataset.fdIr) + '"]');
+      else if (pp) irPara('.fd-slide.fd-lista[data-fd-cat="' + CSS.escape(pp.categoria) + '"]');
+      return;
+    }
+    if (t.closest('#fdTudo')) { abrirGrade(false); return; }
+    if (t.closest('[data-fd-buscar]')) { abrirGrade(true); return; }
     if (t.closest('[data-fd-fechar-grade]')) { grade.hidden = true; return; }
     var cb = t.closest('[data-fd-combo]');
     if (cb) {
