@@ -62,7 +62,10 @@
         "backup_*/**",
         "*.rules",
         "package.json",
-        "package-lock.json"
+        "package-lock.json",
+        ".fuse_hidden*",
+        "**/.fuse_hidden*",
+        "firebase-debug*.log"
       ],
       "headers": [
         {
@@ -188,7 +191,10 @@
         "backup_*/**",
         "*.rules",
         "package.json",
-        "package-lock.json"
+        "package-lock.json",
+        ".fuse_hidden*",
+        "**/.fuse_hidden*",
+        "firebase-debug*.log"
       ],
       "headers": [
         {
@@ -319,7 +325,10 @@
         "backup_*/**",
         "*.rules",
         "package.json",
-        "package-lock.json"
+        "package-lock.json",
+        ".fuse_hidden*",
+        "**/.fuse_hidden*",
+        "firebase-debug*.log"
       ],
       "headers": [
         {
@@ -466,7 +475,10 @@
         "backup_*/**",
         "*.rules",
         "package.json",
-        "package-lock.json"
+        "package-lock.json",
+        ".fuse_hidden*",
+        "**/.fuse_hidden*",
+        "firebase-debug*.log"
       ],
       "rewrites": [
         {
