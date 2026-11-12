@@ -49,6 +49,49 @@ header{display:flex;align-items:center;gap:10px}
 .meu .n{font-weight:800;font-size:2.1rem;line-height:1.1;color:var(--orange-d)}
 .meu .st{font-weight:700;font-size:1.05rem;margin-top:6px}
 .meu .ln{margin-top:6px;display:flex;flex-direction:column;gap:2px}
+/* Cozinha animada */
+.cena{margin:12px 0 2px;border-radius:16px;overflow:hidden;line-height:0}
+.cz{width:100%;height:auto;display:block}
+.cz *{transform-box:fill-box}
+.cz-led{fill:#fff;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px rgba(255,107,53,.7));animation:czNeon 2.5s ease-in-out infinite alternate}
+@keyframes czNeon{0%{opacity:.85}40%{opacity:1}42%{opacity:.6}44%{opacity:1}100%{opacity:.95}}
+.cz-fogo{transform-origin:50% 100%;animation:czFogo .35s ease-in-out infinite alternate}
+@keyframes czFogo{from{transform:scaleY(.82)}to{transform:scaleY(1.12)}}
+.cz-chia{animation:czChia .6s ease-in-out infinite alternate}
+@keyframes czChia{from{transform:translateY(0)}to{transform:translateY(-1.5px)}}
+.cz-vapor path{animation:czVapor 1.8s ease-out infinite}
+@keyframes czVapor{0%{opacity:0;transform:translateY(4px)}30%{opacity:.8}100%{opacity:0;transform:translateY(-10px)}}
+.cz-d2{animation-delay:.6s!important}
+.cz-espatula{transform-origin:0% 100%;transform-box:fill-box;animation:czVira 1.4s ease-in-out infinite}
+@keyframes czVira{0%,60%,100%{transform:rotate(0)}75%{transform:rotate(-28deg)}}
+.cz-brasa{animation:czBrasa 1.6s ease-in-out infinite alternate}
+@keyframes czBrasa{from{opacity:.65}to{opacity:1}}
+.cz-pa{animation:czPa 4s ease-in-out infinite}
+@keyframes czPa{0%,15%{transform:translateX(-30px)}45%,70%{transform:translateX(0)}100%{transform:translateX(-30px)}}
+.cz-papel{animation:czPapel 2.4s ease-in-out infinite}
+@keyframes czPapel{0%{transform:translateY(30px)}50%,100%{transform:translateY(0)}}
+.cz-pisca{animation:czPisca 1s steps(2) infinite}
+@keyframes czPisca{50%{opacity:.2}}
+.cz-sino{transform-origin:50% 0;animation:czSino 2.4s ease-in-out infinite}
+@keyframes czSino{0%,40%,100%{transform:rotate(0)}48%{transform:rotate(16deg)}56%{transform:rotate(-14deg)}64%{transform:rotate(8deg)}72%{transform:rotate(0)}}
+.cz-plim path{stroke:#f4c27a;stroke-width:3;stroke-linecap:round;animation:czPlim 2.4s ease-out infinite}
+@keyframes czPlim{0%,45%{opacity:0}55%{opacity:1}80%,100%{opacity:0}}
+.cz-balanca{transform-origin:50% 100%;animation:czBalanca 2s ease-in-out infinite alternate}
+@keyframes czBalanca{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+.cz-sacola{animation:czSacola 2.6s ease-in-out infinite}
+@keyframes czSacola{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.cz-check{transform-origin:50% 50%;animation:czCheck 2.6s ease-in-out infinite}
+@keyframes czCheck{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.cz-estrada{animation:czEstrada .5s linear infinite}
+@keyframes czEstrada{to{transform:translateX(-40px)}}
+.cz-predios{animation:czPredios 6s linear infinite}
+@keyframes czPredios{to{transform:translateX(-320px)}}
+.cz-moto{animation:czMoto .3s ease-in-out infinite alternate}
+@keyframes czMoto{from{transform:translate(150px,0)}to{transform:translate(150px,-1.5px)}}
+.cz-moto{transform:translate(150px,0)}
+.cz-vento path{animation:czVento .6s linear infinite}
+@keyframes czVento{0%{opacity:0;transform:translateX(10px)}50%{opacity:.7}100%{opacity:0;transform:translateX(-16px)}}
+@media (prefers-reduced-motion:reduce){.cz *{animation:none!important}}
 .cont{margin-top:10px;display:flex;align-items:baseline;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
 .cont-k{font-size:.8rem;color:var(--muted);font-weight:600}
 .cont-v{font-weight:800;font-size:1.7rem;line-height:1;color:var(--orange-d);font-variant-numeric:tabular-nums}
@@ -142,7 +185,7 @@ function montarQuadro(loja, quadro, pid, agoraMs) {
       else { titulo = '🛵 Saiu para entrega'; passo = 4; L.push('<b>Está a caminho!</b>'); }
       var chega = (e.st === 'C' || e.st === 'P') && !ret && isFinite(e.chegaEm) ? e.chegaEm : null;
       if (chega != null) L.push('Chegada prevista: por volta de ' + hhmmSP(chega));
-      meu = { n: id, achou: true, titulo: titulo, passo: passo, linhas: L, chegaEm: chega };
+      meu = { n: id, achou: true, titulo: titulo, passo: passo, linhas: L, chegaEm: chega, ret: ret };
     }
   }
   var aviso = null;
@@ -172,6 +215,76 @@ setInterval(function () {
   el.classList.toggle('fim', v === 'a qualquer momento');
 }, 1000);
 
+// ── Cozinha do Joey animada (Fred, 12/11/2026): a cena muda com o estado do pedido ─────────────
+// 1 recebido (comanda saindo da impressora) · 2 em preparo (broiler, montagem, forno de pizza)
+// 3 pronto (sacola no balcão) · 4 saiu (motoboy na estrada). SVG puro + CSS; sem imagens externas.
+function cenaCozinha(passo, ret) {
+  var ledX = passo === 2 ? 22 : 236;   // o letreiro fica longe da cabeça do cozinheiro
+  var fundo =
+    '<rect width="320" height="148" rx="16" fill="#241812"/>' +
+    '<g opacity=".18" stroke="#ffb07a" stroke-width="1">' +
+      '<path d="M0 30H320M0 60H320M0 90H320"/><path d="M40 0V112M100 0V112M160 0V112M220 0V112M280 0V112"/></g>' +
+    '<text x="' + ledX + '" y="34" class="cz-led" font-size="22" font-weight="900" letter-spacing="2">JOEY</text>' +
+    '<rect y="112" width="320" height="36" fill="#3b2a1f"/><rect y="112" width="320" height="6" fill="#5a3f2c"/>';
+  var cozinheiro = function (x, classe, chapeu) {
+    return '<g transform="translate(' + x + ' 0)"><g class="' + (classe || '') + '">' +
+      '<rect x="-14" y="74" width="28" height="40" rx="9" fill="#f3ede4"/>' +            // dólmã
+      '<rect x="-14" y="94" width="28" height="20" rx="4" fill="#ff6b35"/>' +            // avental
+      '<circle cx="0" cy="62" r="11" fill="#c98b5e"/>' +                                 // rosto
+      '<circle cx="-4" cy="61" r="1.6" fill="#241812"/><circle cx="4" cy="61" r="1.6" fill="#241812"/>' +
+      '<path d="M-4 66q4 3 8 0" stroke="#241812" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+      (chapeu === false ? '<rect x="-12" y="49" width="24" height="7" rx="3.5" fill="#1d1d1d"/>'          // boné
+        : '<path d="M-11 54h22v-6a7 7 0 0 0-4-12 8 8 0 0 0-14 0 7 7 0 0 0-4 12z" fill="#fff"/>') +   // chapéu
+      '</g></g>';
+  };
+  var cenas = {
+    // comanda saindo da impressora + sininho
+    1: '<g transform="translate(118 78)"><rect width="84" height="34" rx="6" fill="#4a4a4a"/><rect x="10" y="-2" width="64" height="6" rx="2" fill="#2b2b2b"/>' +
+       '<g class="cz-papel"><rect x="18" y="-34" width="48" height="36" fill="#fffaf2"/><path d="M24 -26h36M24 -19h28M24 -12h32" stroke="#bdb1a2" stroke-width="2.5" stroke-linecap="round"/></g>' +
+       '<circle cx="74" cy="17" r="3" fill="#3ccf7e" class="cz-pisca"/></g>' +
+       '<g transform="translate(246 96)"><g class="cz-sino"><path d="M-14 16h28a12 12 0 0 0-6-10v-6a8 8 0 0 0-16 0v6a12 12 0 0 0-6 10z" fill="#f4c27a"/><circle cx="0" cy="-12" r="3" fill="#f4c27a"/></g></g>' +
+       '<g class="cz-plim" fill="#f4c27a"><path d="M266 70l8-6M270 82h9M262 60l3-8"/></g>' +
+       cozinheiro(70, 'cz-balanca'),
+    // broiler com fogo + cozinheiro virando a carne + forno de pizza
+    2: '<g transform="translate(14 62)"><rect width="96" height="50" rx="7" fill="#5b5f66"/><rect x="6" y="8" width="84" height="22" rx="3" fill="#2a2c30"/>' +
+       '<g class="cz-fogo"><path d="M14 30q4-12 8 0q4-10 8 0q4-13 8 0q4-11 8 0q4-12 8 0q4-10 8 0q4-12 8 0q4-11 8 0z" fill="#ff6b35"/>' +
+       '<path d="M18 30q3-7 6 0q3-6 6 0q3-8 6 0q3-6 6 0q3-7 6 0q3-6 6 0q3-7 6 0q3-6 6 0z" fill="#ffd166"/></g>' +
+       '<path d="M10 14H86M10 20H86" stroke="#9aa0a8" stroke-width="1.5"/>' +
+       '<ellipse cx="30" cy="15" rx="13" ry="5" fill="#6b3a1f" class="cz-chia"/><ellipse cx="62" cy="15" rx="13" ry="5" fill="#6b3a1f" class="cz-chia cz-d2"/>' +
+       '<g class="cz-vapor" stroke="#f3ede4" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"><path d="M28 4q-4-6 0-11"/><path d="M60 4q4-6 0-11" class="cz-d2"/></g></g>' +
+       cozinheiro(140) +
+       '<g transform="translate(140 0)"><g class="cz-espatula"><path d="M10 84l26-16" stroke="#c98b5e" stroke-width="6" stroke-linecap="round"/><rect x="32" y="60" width="16" height="5" rx="1.5" fill="#cfd3d8" transform="rotate(-30 40 62)"/></g></g>' +
+       '<g transform="translate(198 34)"><path d="M0 78V40a56 40 0 0 1 112 0v38z" fill="#8a4b2f"/><path d="M8 78V44a48 34 0 0 1 96 0v34z" fill="#a85a37" opacity=".5"/>' +
+       '<path d="M30 78V58a26 18 0 0 1 52 0v20z" fill="#1a0d08"/><path d="M34 78V60a22 15 0 0 1 44 0v18z" fill="#ff6b35" class="cz-brasa"/>' +
+       '<g class="cz-pa"><rect x="-26" y="70" width="60" height="3" rx="1.5" fill="#c9a27a"/><circle cx="40" cy="70" r="11" fill="#f2c063"/><circle cx="40" cy="70" r="8.5" fill="#d9472b"/><circle cx="37" cy="68" r="1.8" fill="#fff6e0"/><circle cx="43" cy="72" r="1.8" fill="#fff6e0"/></g></g>',
+    // sacola pronta no balcão
+    3: '<g transform="translate(130 50)"><g class="cz-sacola"><path d="M4 18h52l-5 50H9z" fill="#c9a27a"/><path d="M18 18v-6a12 12 0 0 1 24 0v6" stroke="#8a6a4a" stroke-width="4" fill="none"/>' +
+       '<text x="30" y="50" text-anchor="middle" font-size="12" font-weight="900" fill="#241812" letter-spacing="1">JOEY</text>' +
+       '<g class="cz-vapor" stroke="#f3ede4" stroke-width="2" fill="none" stroke-linecap="round" opacity=".7"><path d="M22 4q-4-6 0-11"/><path d="M38 4q4-6 0-11" class="cz-d2"/></g></g></g>' +
+       '<g transform="translate(206 52)"><g class="cz-check"><circle r="15" fill="#3ccf7e"/><path d="M-7 0l5 5 9-10" stroke="#05210f" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></g>' +
+       cozinheiro(70, 'cz-balanca') +
+       (ret ? '<text x="250" y="134" text-anchor="middle" font-size="11" fill="#f4c27a" font-weight="700">pode vir buscar!</text>' : ''),
+    // motoboy na estrada
+    4:  '<rect y="112" width="320" height="36" fill="#2e2e33"/><g class="cz-estrada"><path d="M0 141H340" stroke="#f4c27a" stroke-width="4" stroke-dasharray="22 18"/></g>' +
+       '<g class="cz-predios" fill="#3a2a20"><rect x="10" y="64" width="34" height="48"/><rect x="60" y="48" width="26" height="64"/><rect x="200" y="70" width="40" height="42"/><rect x="262" y="56" width="30" height="56"/>' +
+       '<rect x="330" y="64" width="34" height="48"/><rect x="380" y="48" width="26" height="64"/></g>' +
+       '<g class="cz-vento" stroke="#f3ede4" stroke-width="2" stroke-linecap="round" opacity=".5"><path d="M70 104h-26M76 116h-34M68 128h-20"/></g>' +
+       '<g class="cz-moto">' +
+         '<g class="cz-roda"><circle cx="-26" cy="132" r="12" fill="#1a1a1a"/><circle cx="-26" cy="132" r="4" fill="#9aa0a8"/></g>' +
+         '<g class="cz-roda"><circle cx="34" cy="132" r="12" fill="#1a1a1a"/><circle cx="34" cy="132" r="4" fill="#9aa0a8"/></g>' +
+         '<path d="M-30 124h40l14-14h14l6 22h-12l-6-10H6l-6 10h-28z" fill="#ff6b35"/>' +
+         '<rect x="-44" y="92" width="30" height="28" rx="4" fill="#c9a27a"/><text x="-29" y="110" text-anchor="middle" font-size="8" font-weight="900" fill="#241812">JOEY</text>' +
+         '<path d="M-6 112l8-26h10l6 18" stroke="#2b3f6b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' +
+         '<path d="M10 92l16 12" stroke="#2b3f6b" stroke-width="6" stroke-linecap="round"/>' +
+         '<circle cx="8" cy="76" r="11" fill="#ff6b35"/><path d="M8 72h11v7H8z" fill="#241812" opacity=".7"/>' +
+       '</g>',
+  };
+  return '<svg class="cz" viewBox="0 0 320 148" role="img" aria-label="' +
+    ({ 1: 'A comanda do seu pedido chegou na cozinha', 2: 'Seu pedido está sendo preparado', 3: 'Seu pedido está pronto', 4: 'Seu pedido está a caminho' }[passo] || '') + '">' +
+    (passo === 4 ? '<rect width="320" height="148" rx="16" fill="#1d2433"/><circle cx="270" cy="34" r="12" fill="#f4c27a" opacity=".9"/>' : fundo) +
+    (cenas[passo] || '') + '</svg>';
+}
+
 // ── Tela ─────────────────────────────────────────────────────────────────────
 function render(q) {
   var vivo = document.getElementById('vivo');
@@ -183,6 +296,7 @@ function render(q) {
     for (var i = 1; i <= 4; i++) passos += '<i class="' + (i <= q.meu.passo ? 'on' : '') + '"></i>';
     meuEl.innerHTML = '<div class="meu"><div class="k">Seu pedido</div><div class="n num">#' + q.meu.n + '</div>'
       + '<div class="st">' + q.meu.titulo + '</div>'
+      + '<div class="cena">' + cenaCozinha(q.meu.passo, !!q.meu.ret) + '</div>'
       + (q.meu.chegaEm != null ? '<div class="cont" data-ate="' + q.meu.chegaEm + '"><span class="cont-k">Chega em</span><span class="cont-v num">' + contagem(q.meu.chegaEm, Date.now()) + '</span></div>' : '')
       + '<div class="ln">' + q.meu.linhas.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>'
       + '<div class="passos">' + passos + '</div><div class="passos-l"><span>Recebido</span><span>Em preparo</span><span>Pronto</span><span>Saiu</span></div></div>';

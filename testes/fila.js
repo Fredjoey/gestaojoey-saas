@@ -111,5 +111,16 @@ ok('mais de 1 hora', C.contagem(T + (65 * 60 + 5) * 1000, T), '1 h 05 min');
 ok('chegou a hora: nunca negativo', C.contagem(T, T), 'a qualquer momento');
 ok('passou da hora', C.contagem(T - 120000, T), 'a qualquer momento');
 
+console.log('\n=== 6) cozinha animada: uma cena por estado (Fred, 12/11/2026) ===');
+vm.runInContext(funcao(fonte('fila.html'), 'cenaCozinha'), C);
+const rotulo = (p, r) => (C.cenaCozinha(p, r).match(/aria-label="([^"]*)"/) || [])[1];
+ok('recebido: comanda', rotulo(1), 'A comanda do seu pedido chegou na cozinha');
+ok('em preparo: broiler e forno', rotulo(2), 'Seu pedido está sendo preparado');
+ok('pronto', rotulo(3), 'Seu pedido está pronto');
+ok('saiu: motoboy', rotulo(4), 'Seu pedido está a caminho');
+ok('retirada pronta avisa "pode vir buscar"', C.cenaCozinha(3, true).includes('pode vir buscar'), true);
+ok('delivery pronto não diz "pode vir buscar"', C.cenaCozinha(3, false).includes('pode vir buscar'), false);
+ok('cena fecha todos os <g>', ['1','2','3','4'].every(p => { const s = C.cenaCozinha(+p); return (s.match(/<g/g) || []).length === (s.match(/<\/g>/g) || []).length; }), true);
+
 console.log(`\n${total - falhas}/${total} ok${falhas ? ` — ${falhas} FALHA(S)` : ''}`);
 process.exit(falhas ? 1 : 0);
