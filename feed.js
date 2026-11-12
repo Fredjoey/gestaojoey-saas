@@ -380,6 +380,25 @@
 
   // PIX: se a tela ficar parada em "Gerando…" (o aviso em tempo real às vezes não chega no iPhone),
   // busca o pedido direto no servidor a cada 3 s e mostra o QR Code / o "pago" com as funções do cardápio.
+  // Lê o pedido pela API REST do Firestore (fetch simples, com o token da sessão anônima do cliente).
+  // Não depende do canal em tempo real do SDK — que é justamente o que parou no iPhone do teste.
+  function lerPedidoREST(id) {
+    var u = firebase.auth().currentUser;
+    if (!u) return Promise.reject(new Error('sem-auth'));
+    return u.getIdToken().then(function (tok) {
+      var url = 'https://firestore.googleapis.com/v1/projects/' + firebase.app().options.projectId +
+        '/databases/(default)/documents/clientes/' + encodeURIComponent(slug) + '/pedidos/' + encodeURIComponent(id);
+      return fetch(url, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) {
+        var f = j.fields || {}, d = {};
+        Object.keys(f).forEach(function (k) {
+          var v = f[k];
+          d[k] = v.stringValue != null ? v.stringValue : v.integerValue != null ? Number(v.integerValue) : v.doubleValue != null ? v.doubleValue : v.booleanValue != null ? v.booleanValue : null;
+        });
+        return d;
+      });
+  }
   var _renderStepPix = renderStepPix, pixBusca = null;
   renderStepPix = function (el) {
     _renderStepPix.apply(this, arguments);
@@ -391,8 +410,8 @@
       if (!area || ++tentativas > 240) { clearInterval(pixBusca); return; }
       var txt = area.textContent || '';
       if (/confirmado|expirado|Não foi possível/i.test(txt)) { clearInterval(pixBusca); return; }
-      db.collection('clientes/' + slug + '/pedidos').doc(String(id)).get({ source: 'server' }).then(function (snap) {
-        var d = snap.data(), a2 = document.getElementById('pixAreaConteudo');
+      lerPedidoREST(String(id)).then(function (d) {
+        var a2 = document.getElementById('pixAreaConteudo');
         if (!d || !a2) return;
         var t2 = a2.textContent || '';
         if (d.pixStatus === 'pendente' && d.pixQrCodeBase64 && /Gerando/i.test(t2)) mostrarQrCodeCardapio(a2, d);

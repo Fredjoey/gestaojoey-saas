@@ -49,6 +49,10 @@ header{display:flex;align-items:center;gap:10px}
 .meu .n{font-weight:800;font-size:2.1rem;line-height:1.1;color:var(--orange-d)}
 .meu .st{font-weight:700;font-size:1.05rem;margin-top:6px}
 .meu .ln{margin-top:6px;display:flex;flex-direction:column;gap:2px}
+.cont{margin-top:10px;display:flex;align-items:baseline;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.cont-k{font-size:.8rem;color:var(--muted);font-weight:600}
+.cont-v{font-weight:800;font-size:1.7rem;line-height:1;color:var(--orange-d);font-variant-numeric:tabular-nums}
+.cont.fim .cont-v{font-size:1.15rem}
 .passos{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:14px}
 .passos i{display:block;height:6px;border-radius:3px;background:var(--line)}
 .passos i.on{background:var(--orange)}
@@ -136,8 +140,9 @@ function montarQuadro(loja, quadro, pid, agoraMs) {
       }
       else if (e.st === 'P') { titulo = ret ? '✅ Pronto para retirar' : '✅ Pronto'; passo = 3; L.push(ret ? '<b>Pode vir buscar!</b>' : '<b>Saindo com o próximo entregador</b>'); }
       else { titulo = '🛵 Saiu para entrega'; passo = 4; L.push('<b>Está a caminho!</b>'); }
-      if ((e.st === 'C' || e.st === 'P') && !ret && isFinite(e.chegaEm)) L.push('Chegada prevista: por volta de ' + hhmmSP(e.chegaEm));
-      meu = { n: id, achou: true, titulo: titulo, passo: passo, linhas: L };
+      var chega = (e.st === 'C' || e.st === 'P') && !ret && isFinite(e.chegaEm) ? e.chegaEm : null;
+      if (chega != null) L.push('Chegada prevista: por volta de ' + hhmmSP(chega));
+      meu = { n: id, achou: true, titulo: titulo, passo: passo, linhas: L, chegaEm: chega };
     }
   }
   var aviso = null;
@@ -146,6 +151,26 @@ function montarQuadro(loja, quadro, pid, agoraMs) {
   else if (meu && !meu.achou) aviso = 'O pedido <b>#' + meu.n + '</b> não está na fila agora. Pedido entregue ou retirado sai do quadro. Se ainda não chegou, chama a loja no WhatsApp.';
   return { ativo: ativo, fresco: fresco, em: em, cols: cols, meu: meu, aviso: aviso };
 }
+
+// Pura: texto da contagem regressiva até a chegada prevista ("16 min 02 s"); passou do horário → aviso, nunca negativo
+function contagem(ateMs, agoraMs) {
+  var s = Math.round((ateMs - agoraMs) / 1000);
+  if (!isFinite(s) || s <= 0) return 'a qualquer momento';
+  var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  var dd = function (v) { return (v < 10 ? '0' : '') + v; };
+  // "16 min 04 s" (e não "16:04", que parece horário)
+  if (h) return h + ' h ' + dd(m) + ' min';
+  return m ? m + ' min ' + dd(x) + ' s' : x + ' s';
+}
+// a contagem anda sozinha a cada segundo (o quadro só muda quando a loja atualiza)
+setInterval(function () {
+  var el = document.querySelector('.cont[data-ate]');
+  if (!el) return;
+  var v = contagem(Number(el.getAttribute('data-ate')), Date.now());
+  var alvo = el.querySelector('.cont-v');
+  if (alvo.textContent !== v) alvo.textContent = v;
+  el.classList.toggle('fim', v === 'a qualquer momento');
+}, 1000);
 
 // ── Tela ─────────────────────────────────────────────────────────────────────
 function render(q) {
@@ -157,7 +182,9 @@ function render(q) {
     var passos = '';
     for (var i = 1; i <= 4; i++) passos += '<i class="' + (i <= q.meu.passo ? 'on' : '') + '"></i>';
     meuEl.innerHTML = '<div class="meu"><div class="k">Seu pedido</div><div class="n num">#' + q.meu.n + '</div>'
-      + '<div class="st">' + q.meu.titulo + '</div><div class="ln">' + q.meu.linhas.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>'
+      + '<div class="st">' + q.meu.titulo + '</div>'
+      + (q.meu.chegaEm != null ? '<div class="cont" data-ate="' + q.meu.chegaEm + '"><span class="cont-k">Chega em</span><span class="cont-v num">' + contagem(q.meu.chegaEm, Date.now()) + '</span></div>' : '')
+      + '<div class="ln">' + q.meu.linhas.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>'
       + '<div class="passos">' + passos + '</div><div class="passos-l"><span>Recebido</span><span>Em preparo</span><span>Pronto</span><span>Saiu</span></div></div>';
     meuEl.hidden = false;
   } else { meuEl.hidden = true; meuEl.innerHTML = ''; }

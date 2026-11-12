@@ -103,5 +103,13 @@ ok('retirada entregue às 19h45: acaba 19h50', min(P.expiraLinkFila(pd({ entrega
 ok('cancelado às 19h10: acaba na hora', min(P.expiraLinkFila(pd({ status: 'cancelado', canceladoEm: t0 + 10 * 60000 }), t0 + 11 * 60000)), 10);
 ok('saiu depois do teto: fica no teto', min(P.expiraLinkFila(pd({ saiuParaEntregaEm: t0 + 179 * 60000 }), t0 + 179 * 60000)), 180);
 
+console.log('\n=== 5) contagem regressiva até a chegada prevista (Fred, 11/11/2026) ===');
+const C = {}; vm.createContext(C); vm.runInContext(funcao(fonte('fila.html'), 'contagem'), C);
+ok('16 min e 2 s', C.contagem(T + (16 * 60 + 2) * 1000, T), '16 min 02 s');
+ok('menos de 1 min', C.contagem(T + 9000, T), '9 s');
+ok('mais de 1 hora', C.contagem(T + (65 * 60 + 5) * 1000, T), '1 h 05 min');
+ok('chegou a hora: nunca negativo', C.contagem(T, T), 'a qualquer momento');
+ok('passou da hora', C.contagem(T - 120000, T), 'a qualquer momento');
+
 console.log(`\n${total - falhas}/${total} ok${falhas ? ` — ${falhas} FALHA(S)` : ''}`);
 process.exit(falhas ? 1 : 0);
