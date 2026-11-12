@@ -87,10 +87,46 @@
     var t = tempoDeliveryAgora(CONFIG, Date.now());
     var s = aberto ? '<span class="fd-st fd-aberto">Aberto agora</span>' : '<span class="fd-st fd-fechado">⛔ ' + esc(proximoAbertura()) + '</span>';
     if (m.retirada) s += '<span class="fd-st">🏠 Retirada ' + esc(CONFIG.tempo_retirada) + '</span>';
-    if (m.delivery) s += '<span class="fd-st">🛵 Delivery ' + esc(t.texto) + (t.auto ? ' <small>· pela fila da cozinha</small>' : '') + '</span>';
+    if (m.delivery) {
+      var jan = aberto ? janelaDelivery(Date.now()) : null;
+      s += jan
+        ? '<span class="fd-st fd-st-hora">🛵 Pedindo agora, chega entre <b>' + jan.de + '</b> e <b>' + jan.ate + '</b>' + (t.auto ? ' <small>· pela fila da cozinha</small>' : '') + '</span>'
+        : '<span class="fd-st">🛵 Delivery ' + esc(t.texto) + '</span>';
+      var tx = textoTaxa(); if (tx) s += '<span class="fd-st">' + tx + '</span>';
+    }
     s += '<button type="button" class="fd-st fd-st-info" data-fd-loja>ℹ️ Sobre a loja</button>';
     return s;
   }
+  // Horário de chegada se pedir AGORA ("20h35" a "20h50"), pela mesma conta da promessa gravada no pedido
+  // (_previsaoParaGravar: fila da cozinha no automático; no manual, soma a espera até a cozinha começar).
+  function hhmm(ms) {
+    var p = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+    var v = function (k) { return (p.find(function (x) { return x.type === k; }) || {}).value; };
+    return v('hour') + 'h' + v('minute');
+  }
+  function janelaDelivery(agora) {
+    var de, ate, pv = (typeof _previsaoParaGravar === 'function') ? _previsaoParaGravar('delivery', agora) : null;
+    if (pv) { de = pv.de; ate = pv.ate; }
+    else { var t = tempoDeliveryAgora(CONFIG, agora); de = t.de; ate = t.ate; }
+    if (!isFinite(de) || !isFinite(ate) || de == null || ate == null) return null;
+    var cinco = 5 * 60000, arred = function (ms) { return Math.ceil(ms / cinco) * cinco; };   // arredonda para cima, de 5 em 5 min
+    return { de: hhmm(arred(agora + de * 60000)), ate: hhmm(arred(agora + ate * 60000)) };
+  }
+  // Taxa de entrega dos bairros: "Entrega de R$ 4 a R$ 9 · grátis no Poço Verde"
+  function textoTaxa() {
+    var bs = (CONFIG.bairros || []).filter(function (b) { return typeof _bairroOn !== 'function' || _bairroOn(b); });
+    if (!bs.length) return CONFIG.taxa > 0 ? 'Entrega ' + brl(CONFIG.taxa) : '';
+    var pagos = bs.filter(function (b) { return Number(b.taxa) > 0; }).map(function (b) { return Number(b.taxa); });
+    var gratis = bs.filter(function (b) { return !(Number(b.taxa) > 0); }).map(function (b) { return b.nome; });
+    var r = function (v) { return 'R$ ' + (v % 1 ? v.toFixed(2).replace('.', ',') : v); };
+    var txt = '';
+    if (pagos.length) { var mi = Math.min.apply(null, pagos), ma = Math.max.apply(null, pagos); txt = 'Entrega ' + (mi === ma ? r(mi) : 'de ' + r(mi) + ' a ' + r(ma)); }
+    if (gratis.length) txt += (txt ? ' · ' : 'Entrega ') + 'grátis ' + (gratis.length <= 2 ? 'no ' + gratis.map(esc).join(' e no ') : 'em ' + gratis.length + ' bairros');
+    return txt;
+  }
+  // a janela de chegada anda com o relógio: refaz a cada minuto
+  setInterval(function () { var st = document.getElementById('fdStatus'); if (st) st.innerHTML = htmlStatus(); }, 60000);
+
   function htmlSub() {
     var p = [], h = horarioHoje();
     if (h) p.push('🕐 Hoje: ' + h);

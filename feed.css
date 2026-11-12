@@ -207,3 +207,7 @@ body > .hero, body > .led-bar, #bannerFechado, #pecaDeNovo, #catNav, #mainConten
   .fd-brand #musicBar button:not(#musicBtn) { display: none; }
   .fd-logo { font-size: 22px; }
 }
+.fd-st-hora { color: var(--fd-cream); border-color: rgba(255,107,53,.45); background: rgba(40,20,10,.7); }
+.fd-st-hora b { color: var(--fd-orange); font-weight: 700; }
+.fd-st-hora { display: inline-block; line-height: 1.35; }
+@media (max-height: 640px) { .fd-buscar { padding: 9px 12px; font-size: 13.5px; } .fd-st { font-size: 12px; padding: 5px 10px; } }
