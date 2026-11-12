@@ -19,19 +19,11 @@
     up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>',
     lupa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>',
     grade: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></svg>',
-    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5z"/><path d="M8 9.5h8M8 12.5h5" stroke-linecap="round"/></svg>',
     lixo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>'
   };
-  // "Pergunte ao Joey" e o "Combina com" que aprende: por enquanto só com ?ia=1 (teste do Fred, 12/11/2026).
-  // ?ia=1 liga nesta visita (fica na sessão do navegador); ?ia=0 desliga.
-  var IA = (function () {
-    try {
-      var q = new URLSearchParams(location.search).get('ia');
-      if (q === '1') sessionStorage.setItem('fd_ia', '1');
-      if (q === '0') sessionStorage.removeItem('fd_ia');
-      return sessionStorage.getItem('fd_ia') === '1';
-    } catch (e) { return false; }
-  })();
+  // "Combina com" que aprende e "do seu jeito" (12/11/2026): sugestões calculadas no joeyapi.
+  // (O "Pergunte ao Joey" — chat com IA no cardápio — foi feito e TIRADO a pedido do Fred, para não somar custo de IA.)
+  var IA = true;
   var API = slug === 'joey' ? 'https://joeyapi-production.up.railway.app' : 'https://joeyapi-' + slug + '-production.up.railway.app';
   var SUG = null;   // { combinacoes:{porItem}, minhas:{porItem, frequentes} } — vem do joeyapi (/cardapio-sugestoes)
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -187,7 +179,6 @@
       (p.desc ? '<p class="fd-desc">' + esc(p.desc) + '</p>' : '') +
       '<div class="fd-buy"><span class="fd-preco">' + brl(p.preco) + '</span><button class="fd-add" type="button" data-fd-add="' + esc(p.id) + '">' + IC.plus + ' Adicionar</button></div></div>' +
       '<div class="fd-rail">' +
-      (IA ? '<button class="fd-rb" type="button" data-fd-chat aria-label="Pergunte ao Joey"><span class="fd-ic fd-ic-chat">' + IC.chat + '</span><span>Pergunte</span></button>' : '') +
       '<a class="fd-rb" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Olha esse ' + p.nome + ' do ' + (CONFIG.nome || 'Joey') + ' 😍 ' + brl(p.preco) + ' · ' + link) + '" aria-label="Enviar ' + esc(p.nome) + ' no WhatsApp"><span class="fd-ic">' + IC.share + '</span><span>Enviar</span></a>' +
       '<button class="fd-rb' + (salvo ? ' fd-salvo' : '') + '" type="button" data-fd-salvar="' + esc(p.id) + '" aria-label="Guardar ' + esc(p.nome) + '"><span class="fd-ic">' + IC.heart + '</span><span>Guardar</span></button>' +
       '<button class="fd-rb" type="button" data-fd-sacola aria-label="Abrir sacola"><span class="fd-ic">' + IC.bag + '</span><span>Sacola</span><span class="fd-n" hidden></span></button>' +
@@ -236,10 +227,7 @@
       '<div class="fd-led"></div>' +
       '<div class="fd-in"><div class="fd-status" id="fdStatus"></div><div class="fd-sub" id="fdSub"></div>' +
       '<h1 class="fd-h1" id="fdH1">JOEY</h1><div id="fdCartao"></div>' +
-      (IA
-        ? '<div class="fd-acoes"><button type="button" class="fd-buscar fd-perg" data-fd-chat>' + IC.chat + '<span><b>Pergunte ao Joey</b></span></button>' +
-          '<button type="button" class="fd-buscar" data-fd-buscar>' + IC.lupa + '<span>Buscar</span></button></div>'
-        : '<button type="button" class="fd-buscar" data-fd-buscar>' + IC.lupa + '<span>Buscar um prato ou ver o cardápio em lista</span></button>') +
+      '<button type="button" class="fd-buscar" data-fd-buscar>' + IC.lupa + '<span>Buscar um prato ou ver o cardápio em lista</span></button>' +
       '</div></section>' +
       (function () {
         var html = '', k = 0;
@@ -360,7 +348,6 @@
       salvarFavoritos(); sv.classList.toggle('fd-salvo', k < 0); avisar(k < 0 ? 'Guardado nos favoritos' : 'Removido dos favoritos'); return;
     }
     if (t.closest('[data-fd-sacola]')) { openCart(); return; }
-    if (t.closest('[data-fd-chat]')) { abrirChat(); return; }
     if (t.closest('[data-fd-loja]')) { openInfoLoja(); return; }
     var ci = t.closest('[data-fd-cat-ir]');
     if (ci) { irPara('.fd-slide:not(.fd-intro)[data-fd-cat="' + CSS.escape(ci.dataset.fdCatIr) + '"]'); return; }
@@ -485,109 +472,7 @@
     }, 3000);
   };
 
-  // ═══ "Pergunte ao Joey" (chat com a IA dentro do cardápio) + "do seu jeito" — só com ?ia=1 ═══
-  var chatMsgs = (function () { try { return JSON.parse(sessionStorage.getItem('fd_chat_' + slug) || '[]'); } catch (e) { return []; } })();
-  var chatEspera = false;
-  var chat = document.createElement('section');
-  chat.className = 'fd-chat'; chat.id = 'fdChat'; chat.hidden = true;
-  chat.setAttribute('role', 'dialog'); chat.setAttribute('aria-label', 'Pergunte ao Joey');
-  raiz.appendChild(chat);
-  function salvarChat() { try { sessionStorage.setItem('fd_chat_' + slug, JSON.stringify(chatMsgs.slice(-40))); } catch (e) {} }
-  // **negrito** e quebra de linha; o resto escapado
-  function fmt(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); }
-  function cartaoPrato(id) {
-    var p = produto(id); if (!p) return '';
-    return '<button type="button" class="fd-chat-prato" data-fd-chat-ver="' + esc(p.id) + '">' +
-      (p.foto ? '<img src="' + esc(p.foto) + '" alt="">' : '<span class="fd-e">' + esc(p.emoji) + '</span>') +
-      '<span><b>' + esc(p.nome) + '</b><i>' + brl(p.preco) + '</i></span><em>Ver</em></button>';
-  }
-  var SUGESTOES_CHAT = ['Monta um pedido pra 2 pessoas até R$ 80', 'Qual burger você recomenda?', 'Quanto tempo pra entregar agora?', 'Tem opção sem lactose?'];
-  function desenharChat() {
-    var corpo = chatMsgs.length ? chatMsgs.map(function (m) {
-      if (m.de === 'nota') return '<div class="fd-nota">' + fmt(m.texto) + '</div>';
-      if (m.de === 'prato') return cartaoPrato(m.id);
-      return '<div class="fd-bolha ' + (m.de === 'cliente' ? 'fd-eu' : 'fd-ele') + '">' + fmt(m.texto) + '</div>';
-    }).join('') : '<div class="fd-bolha fd-ele">Oi! Sou o atendente do ' + esc(CONFIG.nome || 'Joey') + ' 👋 Pergunta o que quiser dos pratos, ou me diz o que você está com vontade que eu monto o pedido com você.</div>' +
-      '<div class="fd-chips">' + SUGESTOES_CHAT.map(function (q) { return '<button type="button" data-fd-chat-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>';
-    chat.innerHTML =
-      '<div class="fd-chat-top"><span class="fd-chat-av">J</span><div><b>Pergunte ao Joey</b><small>Atendente virtual · responde na hora</small></div>' +
-      '<button type="button" class="fd-tbtn" data-fd-chat-fechar>Fechar</button></div>' +
-      '<div class="fd-chat-corpo" id="fdChatCorpo">' + corpo + (chatEspera ? '<div class="fd-bolha fd-ele fd-digitando"><i></i><i></i><i></i></div>' : '') + '</div>' +
-      '<form class="fd-chat-form" id="fdChatForm"><input id="fdChatIn" type="text" autocomplete="off" maxlength="400" placeholder="Escreva sua pergunta…" aria-label="Sua pergunta"' + (chatEspera ? ' disabled' : '') + '>' +
-      '<button type="submit" aria-label="Enviar"' + (chatEspera ? ' disabled' : '') + '>' + IC.up + '</button></form>';
-    var c = document.getElementById('fdChatCorpo'); c.scrollTop = c.scrollHeight;
-  }
-  function abrirChat() { fecharSheet(); grade.hidden = true; chat.hidden = false; desenharChat(); var i = document.getElementById('fdChatIn'); if (i) setTimeout(function () { i.focus(); }, 50); }
-  function sacolaParaIA() {
-    return cart.map(function (i) {
-      return { id: String(i.id), nome: i.nome, qtd: i.qty, adicionais: (i.adicionais || []).filter(function (a) { return a.qty > 0; }).map(function (a) { return a.nome; }), obs: i.obs || '' };
-    });
-  }
-  function gruposFaltando(p, escolhidos) {
-    return (p.adicionaisGrupos || []).some(function (g) {
-      var itens = (g.itens || []).map(function (id) { return _adicionaisCatalogo[id]; }).filter(Boolean);
-      if (!itens.length) return false;
-      var min = g.obrigatorio ? Math.max(1, Number(g.min) || 0) : (Number(g.min) || 0);
-      return min > 0 && itens.filter(function (a) { return escolhidos.indexOf(String(a.id)) >= 0; }).length < min;
-    });
-  }
-  // Ações que a IA devolve viram mudanças na sacola DESTE cliente (o servidor não grava nada)
-  function aplicarAcoes(acoes) {
-    (acoes || []).forEach(function (a) {
-      var p = produto(a.id); if (!p) return;
-      if (a.tipo === 'mostrar') { chatMsgs.push({ de: 'prato', id: String(p.id) }); return; }
-      if (a.tipo === 'remover') {
-        for (var k = cart.length - 1; k >= 0; k--) if (String(cart[k].id) === String(p.id)) { cart.splice(k, 1); break; }
-        updateCartBtn(); renderProducts(); chatMsgs.push({ de: 'nota', texto: '🗑️ ' + p.nome + ' saiu da sacola' }); return;
-      }
-      if (a.tipo !== 'adicionar') return;
-      var ids = (a.adicionais || []).map(String).filter(function (id) { return _adicionaisCatalogo[id] && _adicionaisCatalogo[id].ativo !== false; });
-      if (gruposFaltando(p, ids)) {
-        // prato com escolha obrigatória: abre a tela dele já com o que a IA entendeu
-        chat.hidden = true;
-        openProduct(p.id);
-        qtyModal = a.qtd || 1; obsModal = a.obs || ''; adicionaisModal = {};
-        ids.forEach(function (id) { adicionaisModal[id] = 1; });
-        renderProductModal();
-        return;
-      }
-      var ads = ids.map(function (id) { var x = _adicionaisCatalogo[id]; return { id: id, nome: x.nome, preco: x.preco || 0, qty: 1 }; });
-      var igual = !ads.length && cart.find(function (i) { return String(i.id) === String(p.id) && (i.obs || '') === (a.obs || '') && !(i.adicionais && i.adicionais.length); });
-      if (igual) igual.qty += a.qtd || 1;
-      else cart.push({ id: p.id, nome: p.nome, preco: p.preco, qty: a.qtd || 1, obs: a.obs || '', emoji: p.emoji, adicionais: ads });
-      updateCartBtn(); renderProducts();
-      chatMsgs.push({ de: 'nota', texto: '✓ ' + (a.qtd || 1) + 'x ' + p.nome + (ads.length ? ' + ' + ads.map(function (x) { return x.nome; }).join(', ') : '') + ' na sacola' });
-    });
-  }
-  function perguntar(texto) {
-    texto = String(texto || '').trim();
-    if (!texto || chatEspera) return;
-    chatMsgs.push({ de: 'cliente', texto: texto.slice(0, 400) });
-    chatEspera = true; desenharChat(); salvarChat();
-    var hist = chatMsgs.filter(function (m) { return m.de === 'cliente' || m.de === 'joey'; }).slice(-24);
-    var u = firebase.auth().currentUser;
-    (u ? u.getIdToken() : Promise.reject(new Error('sem sessão'))).then(function (tok) {
-      return fetch(API + '/cardapio-chat', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-        body: JSON.stringify({ slug: slug, mensagens: hist, sacola: sacolaParaIA(), prato: atual && atual.dataset.fdId || null })
-      });
-    }).then(function (r) { return r.json(); }).then(function (j) {
-      chatMsgs.push({ de: 'joey', texto: j.texto || 'Não consegui responder agora 😕' });
-      aplicarAcoes(j.acoes);
-      if (typeof j.restantes === 'number' && j.restantes > 0 && j.restantes <= 3) chatMsgs.push({ de: 'nota', texto: 'Restam ' + j.restantes + (j.restantes === 1 ? ' pergunta' : ' perguntas') + ' nesta conversa' });
-    }).catch(function () {
-      chatMsgs.push({ de: 'joey', texto: 'Não consegui responder agora 😕 Tenta de novo em instantes.' });
-    }).then(function () { chatEspera = false; salvarChat(); if (!chat.hidden) desenharChat(); });
-  }
-  chat.addEventListener('submit', function (e) { e.preventDefault(); var i = document.getElementById('fdChatIn'); var v = i.value; i.value = ''; perguntar(v); });
-  chat.addEventListener('click', function (e) {
-    var t = e.target;
-    if (t.closest('[data-fd-chat-fechar]')) { chat.hidden = true; return; }
-    var q = t.closest('[data-fd-chat-q]'); if (q) { perguntar(q.dataset.fdChatQ); return; }
-    var v = t.closest('[data-fd-chat-ver]');
-    if (v) { chat.hidden = true; irPara('.fd-slide[data-fd-id="' + CSS.escape(v.dataset.fdChatVer) + '"]'); }
-  });
-
+  // ═══ "Do seu jeito" e sugestões aprendidas ═══
   // "Do seu jeito": na tela do prato, oferece repetir os adicionais e a observação que o cliente costuma pedir
   var jeitoUsado = {};
   var _renderProductModal = renderProductModal;

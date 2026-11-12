@@ -212,46 +212,10 @@ body > .hero, body > .led-bar, #bannerFechado, #pecaDeNovo, #catNav, #mainConten
 .fd-st-hora { display: inline-block; line-height: 1.35; }
 @media (max-height: 640px) { .fd-buscar { padding: 9px 12px; font-size: 13.5px; } .fd-st { font-size: 12px; padding: 5px 10px; } }
 
-/* ═══ "Pergunte ao Joey" ═══ */
-.fd-perg { border-color: rgba(255,107,53,.55); background: rgba(255,107,53,.14); }
-.fd-perg b { color: var(--fd-orange); }
-.fd-ic-chat { color: var(--fd-orange); border-color: rgba(255,107,53,.6) !important; }
-.fd-chat { position: absolute; z-index: 9; inset: 0; background: var(--fd-ink); display: flex; flex-direction: column; }
-.fd-chat-top { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 10px; border-bottom: 1px solid var(--fd-line); }
-.fd-chat-top > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.fd-chat-top b { font-size: 16px; }
-.fd-chat-top small { font-size: 12px; color: var(--fd-muted); }
-.fd-chat-av { width: 38px; height: 38px; border-radius: 50%; background: var(--fd-orange); color: #1a0a03; display: grid; place-items: center; font-family: 'Abstante', var(--fd-body); font-size: 20px; flex: none; }
-.fd-chat-corpo { flex: 1; overflow-y: auto; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 8px; }
-.fd-bolha { max-width: 84%; padding: 10px 13px; border-radius: 18px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
-.fd-ele { align-self: flex-start; background: #1f1c19; border: 1px solid var(--fd-line); border-bottom-left-radius: 6px; }
-.fd-eu { align-self: flex-end; background: var(--fd-orange); color: #1a0a03; border-bottom-right-radius: 6px; }
-.fd-ele b { color: var(--fd-gold); }
-.fd-nota { align-self: center; font-size: 12.5px; color: var(--fd-green); background: rgba(60,207,126,.1); border: 1px solid rgba(60,207,126,.3); padding: 5px 11px; border-radius: 999px; }
-.fd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.fd-chips button { font-size: 13px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,107,53,.45); color: var(--fd-cream); background: rgba(255,107,53,.08); text-align: left; }
-.fd-chat-prato { align-self: flex-start; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 14px; background: #1f1c19; border: 1px solid var(--fd-line); max-width: 84%; text-align: left; }
-.fd-chat-prato img, .fd-chat-prato .fd-e { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; display: grid; place-items: center; font-size: 26px; background: #2a2622; }
-.fd-chat-prato span { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
-.fd-chat-prato i { font-style: normal; color: var(--fd-gold); font-size: 13px; }
-.fd-chat-prato em { font-style: normal; font-weight: 700; color: var(--fd-orange); font-size: 13px; margin-left: 6px; }
-.fd-digitando { display: flex; gap: 4px; padding: 14px 16px; }
-.fd-digitando i { width: 7px; height: 7px; border-radius: 50%; background: var(--fd-muted); animation: fdPisca 1.2s infinite; }
-.fd-digitando i:nth-child(2) { animation-delay: .2s; } .fd-digitando i:nth-child(3) { animation-delay: .4s; }
-@keyframes fdPisca { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-.fd-chat-form { display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--fd-line); background: #11100e; }
-.fd-chat-form input { flex: 1; min-width: 0; background: #1c1916; border: 1px solid var(--fd-line); border-radius: 999px; color: var(--fd-cream); font: inherit; font-size: 16px; padding: 11px 16px; outline: none; }
-.fd-chat-form input:focus { border-color: var(--fd-orange); }
-.fd-chat-form button { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--fd-orange); color: #1a0a03; display: grid; place-items: center; }
-.fd-chat-form button svg { width: 20px; height: 20px; }
-.fd-chat-form button:disabled, .fd-chat-form input:disabled { opacity: .5; }
-
 /* "Do seu jeito de sempre" na tela do prato (modal do cardápio) */
 .fd-jeito { display: flex; align-items: center; gap: 10px; width: calc(100% - 2rem); margin: 12px 1rem 0; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,107,53,.5); background: rgba(255,107,53,.1); color: #f5efe6; font: inherit; text-align: left; cursor: pointer; }
 .fd-jeito span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
 .fd-jeito small { color: #b5ab9f; font-size: 12.5px; margin-top: 2px; }
 .fd-jeito em { font-style: normal; font-weight: 700; color: #1a0a03; background: #ff6b35; padding: 7px 12px; border-radius: 999px; font-size: 13px; }
 
-.fd-acoes { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 8px; }
-.fd-acoes .fd-buscar { justify-content: center; }
 .fd-jeito i { font-style: normal; font-size: 20px; color: #ff6b35; flex: none; }
