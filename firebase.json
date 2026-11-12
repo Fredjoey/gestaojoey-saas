@@ -128,8 +128,12 @@
           "destination": "/entregador.html"
         },
         {
-          "source": "/",
+          "source": "/classico",
           "destination": "/cardapio.html"
+        },
+        {
+          "source": "/",
+          "destination": "/novo.html"
         }
       ]
     },

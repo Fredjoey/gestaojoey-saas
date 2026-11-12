@@ -7,7 +7,7 @@ const path = require('path');
 const raiz = path.join(__dirname, '..');
 let html = fs.readFileSync(path.join(raiz, 'cardapio.html'), 'utf8');
 const marca = '<!-- GERADO por scripts/gerar-novo.js a partir do cardapio.html — não editar à mão -->';
-const cabeca = '<meta name="robots" content="noindex">\n<link rel="stylesheet" href="/feed.css">\n</head>';
+const cabeca = '<link rel="stylesheet" href="/feed.css">\n</head>';
 const pe = '<script src="/feed.js"></script>\n</body>';
 if (html.split('</head>').length !== 2 || html.split('</body>').length !== 2) {
   throw new Error('cardapio.html deveria ter exatamente um </head> e um </body>');

@@ -86,6 +86,10 @@
     var aberto = estaAberto(), m = (typeof _modosAtivos === 'function') ? _modosAtivos() : { delivery: true, retirada: true, local: true };
     var t = tempoDeliveryAgora(CONFIG, Date.now());
     var s = aberto ? '<span class="fd-st fd-aberto">Aberto agora</span>' : '<span class="fd-st fd-fechado">⛔ ' + esc(proximoAbertura()) + '</span>';
+    // Cliente na mesa (QR ?mesa=X): nada de entrega, taxa ou horário de chegada
+    var mesa = null; try { mesa = sessionStorage.getItem('mesaAtiva'); } catch (e) {}
+    if (mesa) return s + '<span class="fd-st">🍽️ Mesa ' + esc(String(mesa).replace(/^mesa-/i, '')) + ' · o pedido vai direto para a cozinha</span>' +
+      '<button type="button" class="fd-st fd-st-info" data-fd-loja>ℹ️ Sobre a loja</button>';
     if (m.retirada) s += '<span class="fd-st">🏠 Retirada ' + esc(CONFIG.tempo_retirada) + '</span>';
     if (m.delivery) {
       var jan = aberto ? janelaDelivery(Date.now()) : null;

@@ -51,7 +51,23 @@ certo** (para o Fred, `sistema-joey`).
 arquivo DESTE repositório. O `gestao-joey.html` do legado parou em 06/10/2026: subir de lá faria o
 site do Fred voltar um mês (sem a aba RH, a embalagem do insumo e a correção da Análise).
 
-## Cardápio em formato feed — `/novo` (em teste desde 11/11/2026)
+## Cardápio em formato feed — PRINCIPAL do Joey desde 11/11/2026 (23h30)
+
+**No ar:** `hamburgueriajoey.com.br/` (site `pedidos-joey`) serve o `novo.html`. O cardápio antigo
+continua inteiro em `/classico` (→ `cardapio.html`). Os outros clientes do SaaS (site
+`gestaojoey-painel`, rewrite `**`) seguem no `cardapio.html` — só o Joey mudou.
+
+**Voltar para o antigo (se os clientes estranharem)** — pedido do Fred, tem que ser rápido:
+1. Em `firebase.json`, site `pedidos-joey`: rewrite `"/"` de volta para `"/cardapio.html"`.
+2. `firebase deploy --only hosting:pedidos-joey --project pedidos-joey` (credencial
+   `serviceAccount-pedidos-joey.json`). Ou, sem mexer em código: Console → Hosting → site
+   `pedidos-joey` → histórico de versões → reverter para a versão anterior a 11/11 23h30.
+3. Tag `cardapio-classico-2026-11-11` marca o commit de antes da troca.
+
+Nada de dados muda entre os dois: os pedidos, o PIX, a fila, "Meus pedidos", mesa (`?mesa=`) e o link
+do robô (`?t=`) são o mesmo código — o `novo.html` é o `cardapio.html` + `feed.css` + `feed.js`.
+
+### Como o feed é montado (era a página de teste `/novo`, que continua existindo)
 
 Página de teste do cardápio "rede social" (um prato por tela, abertura com o grafite e o JOEY em LED,
 "Ver tudo" com busca, "Combina com" depois de adicionar, lixeira e "Faltou a bebida?" no carrinho).
