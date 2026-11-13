@@ -1017,12 +1017,15 @@ function carregarDadosPainel() {
     renderProducts();
     renderPecaDeNovo();
     if (_catTouched) requestAnimationFrame(_spyActiveCat);
+    _avisarIndisponiveisNaSacola();
   }
 
   db.collection(`clientes/${slug}/recipes`).onSnapshot(snap => {
     _recipesRaw = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    _receitasOk = _recipesRaw.length > 0;
     buildCatalogo();
   }, () => {
+    _receitasOk = false;
     CARDAPIO.length = 0;
     CARDAPIO_PADRAO.forEach(p => CARDAPIO.push(p));
     CATEGORIAS.length = 0;
@@ -1155,6 +1158,7 @@ function _previsaoParaGravar(tipo, agoraMs) {
 }
 
 const CARDAPIO   = [];
+let _receitasOk = false;   // receitas reais carregadas (só aí a sacola é conferida contra o cardápio)
 const CATEGORIAS = [];
 const CONFIG     = { nome:'Joey Pizza', wpp:'', taxa:5, pedidoMinimo:0, horario:'', end:'', bairros:[], horarios:{}, aberto:true, modos:null, tempo_delivery:'40-60 min', tempo_retirada:'20-30 min', tempo_local:'15-20 min', destaque:null };
 let EMOJI_CAT  = {};  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
@@ -2464,8 +2468,41 @@ async function _garantirAuthValida() {
   return auth.currentUser;
 }
 
+// Item que saiu do cardápio (esgotado, desativado, categoria oculta) enquanto o cliente montava a sacola.
+// Fred, 13/11/2026: Pizza foi ocultada às 20h03 e às 20h11 entrou um pedido com 2 pizzas que já estavam na
+// sacola. Tira da sacola na hora em que o cardápio muda e confere de novo no "Finalizar".
+// Só confere com as receitas carregadas (no começo, ou na queda para o cardápio padrão, não mexe).
+function _tirarIndisponiveisDaSacola() {
+  if (!_receitasOk || !cart.length || checkoutStep === 4) return [];
+  const ok = new Set(CARDAPIO.map(p => String(p.id)));
+  const fora = cart.filter(i => !ok.has(String(i.id)));
+  if (fora.length) cart = cart.filter(i => ok.has(String(i.id)));
+  return fora;
+}
+function _msgIndisponiveis(fora) {
+  const nomes = [...new Set(fora.map(i => i.nome))].join(', ');
+  return (fora.length > 1 ? `😕 Estes itens acabaram agora e saíram da sua sacola: ${nomes}.` : `😕 ${nomes} acabou agora e saiu da sua sacola.`) +
+    (cart.length ? '' : '\n\nSua sacola ficou vazia, escolha outro item no cardápio.');
+}
+function _avisarIndisponiveisNaSacola() {
+  const fora = _tirarIndisponiveisDaSacola();
+  if (!fora.length) return;
+  updateCartBtn(); renderProducts();
+  if (document.getElementById('cartOverlay').classList.contains('show')) { checkoutStep = 1; renderCartContent(); }
+  alert(_msgIndisponiveis(fora));
+}
+
 function finalizarPedido() {
   if (!formaPag) { alert('Selecione a forma de pagamento.'); return; }
+  {
+    const fora = _tirarIndisponiveisDaSacola();
+    if (fora.length) {
+      updateCartBtn(); renderProducts();
+      checkoutStep = 1; renderCartContent();
+      alert(_msgIndisponiveis(fora));
+      return;
+    }
+  }
   if (formaPag === 'balcao') formaPag = 'local'; // mesa: pagamento no balcão — registra como 'local'
   const btn = document.getElementById('btnFinalizar');
   btn.textContent = 'Enviando pedido...';
