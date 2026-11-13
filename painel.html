@@ -10178,6 +10178,24 @@ function linhasPrevisaoMsg(p, pv, filaNaFrente) {
 }
 
 // O que o painel mostra e publica AGORA. Calcula direto dos pedidos (não espera a própria publicação).
+// ── Pico / enxurrada (Fred, 13/11/2026) ──
+// Nas noites de 11 e 12/11 os atrasos caíram todos entre 20h20 e 20h45: os primeiros pedidos saíram muito
+// rápido, o ritmo da noite aprendeu "cozinha voando" e BAIXOU a previsão justo quando a fila encheu.
+//   1) com 4+ pedidos na cozinha (ou numa enxurrada) o ritmo não baixa mais a previsão;
+//   2) enxurrada = 4+ pedidos (delivery/retirada) chegando em 15 min → +5 min na previsão, aviso no painel
+//      e "muitos pedidos agora" no cardápio.
+const ENXURRADA = { janelaMin: 15, limite: 4, extraMin: 5, filaTravaRitmo: 4 };
+function enxurrada(lista, agoraMs) {
+  const n = (lista || []).filter(p => p && !p.agendado && (p.entrega === 'delivery' || p.entrega === 'retirada')
+    && !(p.mesa || p.tipo === 'mesa' || p.origem === 'salao') && p.status !== 'cancelado'
+    && isFinite(Number(p.ts)) && agoraMs - Number(p.ts) >= -60000 && agoraMs - Number(p.ts) <= ENXURRADA.janelaMin * 60000).length;
+  return { n, ativa: n >= ENXURRADA.limite };
+}
+function ajustePico(fila, fator, enx) {
+  const f = Number(fator), fr = isFinite(f) && f > 0 ? f : 1;
+  const travar = (Number(fila) || 0) >= ENXURRADA.filaTravaRitmo || !!(enx && enx.ativa);
+  return { fator: travar ? Math.max(1, fr) : fr, extra: enx && enx.ativa ? ENXURRADA.extraMin : 0 };
+}
 function _tempoAutoCalcular(agoraMs) {
   const c = tempoAutoCfg(config);
   if (!c.ativo) return null;
@@ -10185,17 +10203,22 @@ function _tempoAutoCalcular(agoraMs) {
   const aPartir = _hhmmParaMin(c.aPartirDe);
   if (aPartir != null && agoraMin < aPartir) return null;
   const rit = ritmoDaNoite(pedidos, agoraMs, c);
-  return Object.assign(previsaoDelivery(filaCozinha(pedidos, agoraMs), agoraMin, c, null, rit.fator), { amostras: rit.amostras });
+  const fila = filaCozinha(pedidos, agoraMs);
+  const enx = enxurrada(pedidos, agoraMs);
+  const aj = ajustePico(fila, rit.fator, enx);
+  const r = previsaoDelivery(fila, agoraMin, c, null, aj.fator);
+  if (aj.extra) { r.total += aj.extra; r.ate = Math.ceil(r.total / 5) * 5; r.de = r.ate - 10; r.acimaDoTeto = r.total > c.teto; }
+  return Object.assign(r, { amostras: rit.amostras, enxurrada: enx.ativa, chegadas: enx.n });
 }
 function _tempoDeliveryPainel(agoraMs) {
   const r = _tempoAutoCalcular(agoraMs);
   if (!r) return { texto: config.tempo_delivery || '40-60 min', auto: false };
-  return { texto: `${r.de}-${r.ate} min`, auto: true, fila: r.fila, acimaDoTeto: r.acimaDoTeto, total: r.total };
+  return { texto: `${r.de}-${r.ate} min`, auto: true, fila: r.fila, acimaDoTeto: r.acimaDoTeto, total: r.total, enxurrada: r.enxurrada, chegadas: r.chegadas };
 }
 
 // Publica em config/loja.tempoAuto. Só grava quando a faixa ou a fila mudam, ou a cada 4 min (para o
 // cardápio saber que o painel continua aberto). Vários painéis abertos gravam o mesmo valor — ok.
-let _taUlt = null, _taAvisouTeto = false;
+let _taUlt = null, _taAvisouTeto = false, _taAvisouEnx = false;
 function _tempoAutoPublicar() {
   if (!slug || typeof db === 'undefined') return;
   const agora = Date.now();
@@ -10211,6 +10234,12 @@ function _tempoAutoPublicar() {
     notify(`⏱️ Delivery previsto em ${r.total} min — acima do seu teto de ${cfgA.teto} min (${r.fila} pedidos na cozinha).`, 'error');
   } else if (!r || !r.acimaDoTeto) {
     _taAvisouTeto = false;
+  }
+  if (r && r.enxurrada && !_taAvisouEnx) {
+    _taAvisouEnx = true;
+    notify(`🔥 ${r.chegadas} pedidos nos últimos ${ENXURRADA.janelaMin} min — previsão do delivery ajustada (+${ENXURRADA.extraMin} min).`, '');
+  } else if (!r || !r.enxurrada) {
+    _taAvisouEnx = false;
   }
   // Mapa por pedido (config/loja é PÚBLICO: só número, estado e tempo — nada de cliente, item ou motoboy).
   //  st: estado no quadro da fila (/fila) — vale também no almoço;
@@ -10238,11 +10267,11 @@ function _tempoAutoPublicar() {
     const e = porPedido[k];
     return k + ':' + e.st + ':' + (e.naFrente == null ? '' : e.naFrente) + ':' + (e.chegaEm ? Math.round(e.chegaEm / 300000) : '');
   }).join(',');
-  const chave = (r ? [r.de, r.ate, r.fila, r.ritmo, r.acimaDoTeto].join('|') : 'sem-previsao') + '|' + chavePed;
+  const chave = (r ? [r.de, r.ate, r.fila, r.ritmo, r.acimaDoTeto, r.enxurrada].join('|') : 'sem-previsao') + '|' + chavePed;
   if (_taUlt && _taUlt.chave === chave && agora - _taUlt.em < 4 * 60000) return;
   // PÚBLICO (config/loja, o cardápio lê sem login): só a faixa de tempo. Fila e pedidos NÃO.
   const pub = r
-    ? { de: r.de, ate: r.ate, total: r.total, acimaDoTeto: r.acimaDoTeto, calculadoEm: agora }
+    ? { de: r.de, ate: r.ate, total: r.total, acimaDoTeto: r.acimaDoTeto, ...(r.enxurrada ? { enxurrada: true } : {}), calculadoEm: agora }
     : { calculadoEm: agora };   // almoço: sem faixa (cardápio e robô usam o tempo digitado)
   // SÓ COM O CÓDIGO (filaAoVivo/{chave do dia}): o quadro da página /fila e o que o robô usa por pedido.
   const quadro = { calculadoEm: agora, pedidos: porPedido, ...(r ? { fila: r.fila, ritmo: r.ritmo, amostras: r.amostras || 0 } : {}) };
@@ -10392,7 +10421,12 @@ function atualizarTempoStrip() {
     btA.textContent = (cfgA && cfgA.ativo === true) ? '⏸ Manual' : '▶ Auto';
   }
   const lblD = document.getElementById('tempoDeliveryLbl');
-  if (lblD) lblD.textContent = (on.delivery && td.auto) ? `Delivery · auto · ${td.fila} na cozinha` : 'Delivery';
+  if (lblD) {
+    lblD.textContent = (on.delivery && td.auto)
+      ? `Delivery · auto · ${td.fila} na cozinha` + (td.enxurrada ? ` · 🔥 ${td.chegadas} em ${ENXURRADA.janelaMin} min` : '')
+      : 'Delivery';
+    lblD.style.color = (on.delivery && td.auto && td.enxurrada) ? '#f97316' : '';
+  }
   pinta('tempoRetirada', config.tempo_retirada || '20-30 min', on.retirada);
   pinta('tempoLocal',    config.tempo_local    || '15-20 min', on.local);
 }
