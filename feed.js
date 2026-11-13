@@ -99,9 +99,7 @@
     if (m.delivery) {
       var jan = aberto ? janelaDelivery(Date.now()) : null;
       s += jan
-        ? '<span class="fd-st fd-st-hora">🛵 Pedindo agora, chega entre <b>' + jan.de + '</b> e <b>' + jan.ate + '</b>' + (t.auto ? ' <small>· pela fila da cozinha</small>' : '') + '</span>' +
-          // enxurrada publicada pelo painel (4+ pedidos em 15 min): o cliente entende por que o tempo subiu
-          (t.auto && CONFIG.tempoAuto && CONFIG.tempoAuto.enxurrada === true ? '<span class="fd-st fd-st-enx">🔥 Muitos pedidos agora</span>' : '')
+        ? '<span class="fd-st fd-st-hora">🛵 Pedindo agora, chega entre <b>' + jan.de + '</b> e <b>' + jan.ate + '</b>' + (t.auto ? ' <small>· pela fila da cozinha</small>' : '') + '</span>'
         : '<span class="fd-st">🛵 Delivery ' + esc(t.texto) + '</span>';
       var tx = textoTaxa(); if (tx) s += '<span class="fd-st">' + tx + '</span>';
     }

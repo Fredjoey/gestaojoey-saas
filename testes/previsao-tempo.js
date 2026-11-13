@@ -224,7 +224,7 @@ console.log('\n=== pico / enxurrada (Fred, 13/11/2026: atrasos de 11 e 12/11 ent
   const PSRC = fonte('painel.html');
   const E = { console }; vm.createContext(E);
   vm.runInContext(constante(PSRC, 'ENXURRADA'), E);
-  ['enxurrada', 'ajustePico'].forEach(n => vm.runInContext(funcao(PSRC, n), E));
+  vm.runInContext(funcao(PSRC, 'enxurrada'), E);
   const T0 = Date.parse('2026-11-12T20:30:00-03:00'), m = 60000;
   const ped = (minAtras, o) => Object.assign({ entrega: 'delivery', status: 'producao', ts: T0 - minAtras * m }, o || {});
   ok('3 pedidos em 15 min: não é enxurrada', E.enxurrada([ped(2), ped(5), ped(14)], T0), { n: 3, ativa: false });
@@ -232,18 +232,6 @@ console.log('\n=== pico / enxurrada (Fred, 13/11/2026: atrasos de 11 e 12/11 ent
   ok('pedido de 16 min atrás não conta', E.enxurrada([ped(1), ped(2), ped(5), ped(16)], T0).n, 3);
   ok('mesa, cancelado e agendado não contam', E.enxurrada([ped(1), ped(2), ped(3, { mesa: 'mesa-2' }), ped(4, { status: 'cancelado' }), ped(5, { agendado: true }), ped(6, { origem: 'salao' })], T0).n, 2);
   ok('retirada conta', E.enxurrada([ped(1, { entrega: 'retirada' })], T0).n, 1);
-  ok('cozinha vazia: ritmo rápido continua baixando', E.ajustePico(2, 0.6, { ativa: false }), { fator: 0.6, extra: 0 });
-  ok('4 na cozinha: ritmo não baixa', E.ajustePico(4, 0.6, { ativa: false }), { fator: 1, extra: 0 });
-  ok('enxurrada com cozinha vazia: trava o ritmo e +5', E.ajustePico(1, 0.7, { ativa: true }), { fator: 1, extra: 5 });
-  ok('noite lenta (fator > 1) segue como está', E.ajustePico(5, 1.2, { ativa: false }), { fator: 1.2, extra: 0 });
-  ok('fator inválido vira 1', E.ajustePico(0, NaN, null), { fator: 1, extra: 0 });
-  // conta completa no pico de 12/11: 6 na cozinha, ritmo do começo da noite 0,6, enxurrada
-  const P2 = montar('painel.html', ['_hhmmParaMin', '_passosFila', 'previsaoDelivery'], {});
-  vm.runInContext(constante(PSRC, 'TEMPO_AUTO_PADRAO') + constante(PSRC, 'RITMO_NOITE'), P2);
-  const antes = vm.runInContext('previsaoDelivery(6, 20*60+30, TEMPO_AUTO_PADRAO, null, 0.6)', P2);
-  const depois = vm.runInContext('previsaoDelivery(6, 20*60+30, TEMPO_AUTO_PADRAO, null, 1)', P2);
-  ok('pico antes: faixa curta demais', [antes.de, antes.ate], [35, 45]);
-  ok('pico depois (sem o +5): ritmo travado', [depois.de, depois.ate], [55, 65]);
 }
 
 console.log(`\n${total - falhas}/${total} ok${falhas ? ` — ${falhas} FALHA(S)` : ''}`);

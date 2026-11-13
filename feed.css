@@ -219,5 +219,3 @@ body > .hero, body > .led-bar, #bannerFechado, #pecaDeNovo, #catNav, #mainConten
 .fd-jeito em { font-style: normal; font-weight: 700; color: #1a0a03; background: #ff6b35; padding: 7px 12px; border-radius: 999px; font-size: 13px; }
 
 .fd-jeito i { font-style: normal; font-size: 20px; color: #ff6b35; flex: none; }
-
-.fd-st-enx { color: #ffb37a; border-color: rgba(255,107,53,.5); background: rgba(255,107,53,.14); }

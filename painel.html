@@ -10178,23 +10178,16 @@ function linhasPrevisaoMsg(p, pv, filaNaFrente) {
 }
 
 // O que o painel mostra e publica AGORA. Calcula direto dos pedidos (não espera a própria publicação).
-// ── Pico / enxurrada (Fred, 13/11/2026) ──
-// Nas noites de 11 e 12/11 os atrasos caíram todos entre 20h20 e 20h45: os primeiros pedidos saíram muito
-// rápido, o ritmo da noite aprendeu "cozinha voando" e BAIXOU a previsão justo quando a fila encheu.
-//   1) com 4+ pedidos na cozinha (ou numa enxurrada) o ritmo não baixa mais a previsão;
-//   2) enxurrada = 4+ pedidos (delivery/retirada) chegando em 15 min → +5 min na previsão, aviso no painel
-//      e "muitos pedidos agora" no cardápio.
-const ENXURRADA = { janelaMin: 15, limite: 4, extraMin: 5, filaTravaRitmo: 4 };
+// ── Enxurrada (Fred, 13/11/2026) ──
+// 4+ pedidos (delivery/retirada) chegando em 15 min → aviso SÓ para a equipe no painel (toast + faixa laranja),
+// para a cozinha se organizar. A previsão do cliente NÃO muda: o Fred testou a ideia de travar o ritmo da noite
+// no pico / somar +5 min e preferiu não fazer (medo de afastar pedido com um tempo maior na tela).
+const ENXURRADA = { janelaMin: 15, limite: 4 };
 function enxurrada(lista, agoraMs) {
   const n = (lista || []).filter(p => p && !p.agendado && (p.entrega === 'delivery' || p.entrega === 'retirada')
     && !(p.mesa || p.tipo === 'mesa' || p.origem === 'salao') && p.status !== 'cancelado'
     && isFinite(Number(p.ts)) && agoraMs - Number(p.ts) >= -60000 && agoraMs - Number(p.ts) <= ENXURRADA.janelaMin * 60000).length;
   return { n, ativa: n >= ENXURRADA.limite };
-}
-function ajustePico(fila, fator, enx) {
-  const f = Number(fator), fr = isFinite(f) && f > 0 ? f : 1;
-  const travar = (Number(fila) || 0) >= ENXURRADA.filaTravaRitmo || !!(enx && enx.ativa);
-  return { fator: travar ? Math.max(1, fr) : fr, extra: enx && enx.ativa ? ENXURRADA.extraMin : 0 };
 }
 function _tempoAutoCalcular(agoraMs) {
   const c = tempoAutoCfg(config);
@@ -10203,12 +10196,9 @@ function _tempoAutoCalcular(agoraMs) {
   const aPartir = _hhmmParaMin(c.aPartirDe);
   if (aPartir != null && agoraMin < aPartir) return null;
   const rit = ritmoDaNoite(pedidos, agoraMs, c);
-  const fila = filaCozinha(pedidos, agoraMs);
-  const enx = enxurrada(pedidos, agoraMs);
-  const aj = ajustePico(fila, rit.fator, enx);
-  const r = previsaoDelivery(fila, agoraMin, c, null, aj.fator);
-  if (aj.extra) { r.total += aj.extra; r.ate = Math.ceil(r.total / 5) * 5; r.de = r.ate - 10; r.acimaDoTeto = r.total > c.teto; }
-  return Object.assign(r, { amostras: rit.amostras, enxurrada: enx.ativa, chegadas: enx.n });
+  const enx = enxurrada(pedidos, agoraMs);   // só para o aviso da equipe; não mexe na conta
+  return Object.assign(previsaoDelivery(filaCozinha(pedidos, agoraMs), agoraMin, c, null, rit.fator),
+    { amostras: rit.amostras, enxurrada: enx.ativa, chegadas: enx.n });
 }
 function _tempoDeliveryPainel(agoraMs) {
   const r = _tempoAutoCalcular(agoraMs);
@@ -10237,7 +10227,7 @@ function _tempoAutoPublicar() {
   }
   if (r && r.enxurrada && !_taAvisouEnx) {
     _taAvisouEnx = true;
-    notify(`🔥 ${r.chegadas} pedidos nos últimos ${ENXURRADA.janelaMin} min — previsão do delivery ajustada (+${ENXURRADA.extraMin} min).`, '');
+    notify(`🔥 ${r.chegadas} pedidos nos últimos ${ENXURRADA.janelaMin} min — cozinha, se organiza!`, '');
   } else if (!r || !r.enxurrada) {
     _taAvisouEnx = false;
   }
@@ -10271,7 +10261,7 @@ function _tempoAutoPublicar() {
   if (_taUlt && _taUlt.chave === chave && agora - _taUlt.em < 4 * 60000) return;
   // PÚBLICO (config/loja, o cardápio lê sem login): só a faixa de tempo. Fila e pedidos NÃO.
   const pub = r
-    ? { de: r.de, ate: r.ate, total: r.total, acimaDoTeto: r.acimaDoTeto, ...(r.enxurrada ? { enxurrada: true } : {}), calculadoEm: agora }
+    ? { de: r.de, ate: r.ate, total: r.total, acimaDoTeto: r.acimaDoTeto, calculadoEm: agora }
     : { calculadoEm: agora };   // almoço: sem faixa (cardápio e robô usam o tempo digitado)
   // SÓ COM O CÓDIGO (filaAoVivo/{chave do dia}): o quadro da página /fila e o que o robô usa por pedido.
   const quadro = { calculadoEm: agora, pedidos: porPedido, ...(r ? { fila: r.fila, ritmo: r.ritmo, amostras: r.amostras || 0 } : {}) };

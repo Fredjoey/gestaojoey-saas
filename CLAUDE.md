@@ -868,15 +868,11 @@ coordenada do celular JUNTO com o endereço digitado — não o substitui. Campo
 
 ## Previsão automática do delivery (nov/2026)
 
-**Pico / enxurrada (13/11/2026)** — nas noites de 11 e 12/11 os atrasos caíram todos entre 20h20 e 20h45: o ritmo
-da noite aprendia com os primeiros pedidos (cozinha vazia, saíam rápido) e BAIXAVA a previsão justo quando a fila
-enchia. Agora (`ENXURRADA`, `enxurrada()`, `ajustePico()` no `painel.html`, usados em `_tempoAutoCalcular`):
-- com **4+ pedidos na cozinha** (ou numa enxurrada) o ritmo não baixa a previsão (fator ≥ 1);
-- **enxurrada** = 4+ pedidos de delivery/retirada (sem mesa/salão/cancelado/agendado) chegando em 15 min →
-  **+5 min** na previsão, aviso único no painel ("🔥 N pedidos nos últimos 15 min"), rótulo laranja na faixa de
-  tempo, e `tempoAuto.enxurrada: true` publicado → o cardápio (feed.js) mostra "🔥 Muitos pedidos agora".
-- Exemplo do pico de 12/11 (6 na cozinha, ritmo 0,6): a faixa ia de 35–45 para 55–65 (60–70 com a enxurrada).
-- Testes em `testes/previsao-tempo.js` (seção "pico / enxurrada").
+**Enxurrada (13/11/2026)** — 4+ pedidos de delivery/retirada (sem mesa/salão/cancelado/agendado) chegando em
+15 min → aviso único no painel ("🔥 N pedidos nos últimos 15 min — cozinha, se organiza!") e rótulo laranja na faixa
+de tempo (`ENXURRADA`, `enxurrada()` no `painel.html`). **Só para a equipe: a previsão do cliente não muda.**
+Travar o ritmo no pico / somar +5 min foi feito, testado e **descartado pelo Fred** (tempo maior na tela poderia
+afastar pedido). Testes: `testes/previsao-tempo.js`.
 
 Pedido do Fred: o tempo do delivery sair da fila real da cozinha, e o robô responder "vai demorar?" com isso.
 Tudo em `painel.html`, bloco "Previsão automática do delivery"; testes em `testes/previsao-tempo.js`.
