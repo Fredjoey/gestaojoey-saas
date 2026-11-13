@@ -7178,26 +7178,224 @@ function toggleCategoria(cat, oculta) {
     .catch(e => notify('Erro ao salvar: ' + e.message, 'error'));
 }
 
+// ── Ajuste da foto do produto antes de subir (Isabela, 13/11/2026) ──────────────────────────────
+// Zoom (+/−, barra, pinça, rodinha), arrastar para enquadrar, girar 90°, foto inteira/preencher e brilho.
+// Sai um JPEG quadrado de 1200×1200 (a vitrine do cardápio é quadrada). Com zoom menor que o quadro, as
+// sobras são preenchidas com a própria foto desfocada. As miniaturas mostram como fica na vitrine e no
+// detalhe do prato (que corta só a faixa do meio).
+const AJF = { saida: 1200, qualidade: 0.86, zoomMax: 4, faixaDetalhe: 0.47 };
+let _ajf = null;   // { img, url, prodId, rot, z, x, y, brilho, ptrs }
+
+function _ajfCss() {
+  if (document.getElementById('ajfCss')) return;
+  const st = document.createElement('style'); st.id = 'ajfCss';
+  st.textContent = `
+body:has(#ajfModal) #jiaFab{display:none!important}
+body:has(#ajfModal) .notif{z-index:10002}
+#ajfModal{position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:12px}
+#ajfModal .ajf-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;width:min(420px,100%);max-height:100%;overflow:auto;padding:14px;color:var(--text)}
+#ajfModal h3{margin:0 0 2px;font-size:16px}
+#ajfModal .ajf-sub{font-size:12px;color:var(--text3);margin-bottom:10px}
+#ajfModal .ajf-palco{position:relative;width:100%;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#000;touch-action:none;cursor:grab;user-select:none}
+#ajfModal .ajf-palco:active{cursor:grabbing}
+#ajfModal canvas.ajf-main{width:100%;height:100%;display:block}
+#ajfModal .ajf-guia{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .15s;
+  background:linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% + .5px),transparent calc(66.66% + .5px)),
+  linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% - .5px),rgba(255,255,255,.35) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% - .5px),rgba(255,255,255,.35) calc(66.66% + .5px),transparent calc(66.66% + .5px))}
+#ajfModal .ajf-palco.mexendo .ajf-guia{opacity:1}
+#ajfModal .ajf-faixa{position:absolute;left:0;right:0;top:${(1 - AJF.faixaDetalhe) / 2 * 100}%;height:${AJF.faixaDetalhe * 100}%;border-top:1.5px dashed rgba(255,107,53,.8);border-bottom:1.5px dashed rgba(255,107,53,.8);pointer-events:none}
+#ajfModal .ajf-faixa span{position:absolute;right:6px;top:4px;font-size:10px;font-weight:700;color:#fff;background:rgba(255,107,53,.85);padding:1px 6px;border-radius:5px}
+#ajfModal .ajf-dica{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:11px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;transition:opacity .3s}
+#ajfModal .ajf-linha{display:flex;align-items:center;gap:8px;margin-top:10px}
+#ajfModal .ajf-linha label{font-size:12px;color:var(--text3);width:46px;flex:none}
+#ajfModal input[type=range]{flex:1;accent-color:var(--orange)}
+#ajfModal .ajf-b{border:1px solid var(--border2);background:var(--bg3);color:var(--text);border-radius:9px;padding:7px 10px;font-size:13px;font-weight:600;cursor:pointer;flex:none}
+#ajfModal .ajf-b:hover{border-color:var(--orange)}
+#ajfModal .ajf-acoes{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#ajfModal .ajf-acoes .ajf-b{flex:1}
+#ajfModal .ajf-prev{display:flex;gap:10px;align-items:flex-end;margin-top:12px;font-size:10px;color:var(--text3)}
+#ajfModal .ajf-prev canvas{display:block;border-radius:10px;background:#000;margin-bottom:3px}
+#ajfModal .ajf-fim{display:flex;gap:8px;margin-top:14px}
+#ajfModal .ajf-fim .ajf-b{flex:1;padding:11px}
+#ajfModal .ajf-salvar{background:var(--orange);border-color:var(--orange);color:#1a0a03}
+#ajfModal .ajf-b:disabled{opacity:.5;cursor:default}`;
+  document.head.appendChild(st);
+}
+
+// escala que faz a foto (já girada) cobrir o quadro de lado L
+function _ajfCobre(L) {
+  const { img, rot } = _ajf; const deitada = rot % 180 !== 0;
+  const w = deitada ? img.naturalHeight : img.naturalWidth, h = deitada ? img.naturalWidth : img.naturalHeight;
+  return { s: Math.max(L / w, L / h), w, h };
+}
+function _ajfZoomMin() { const { w, h } = _ajfCobre(1); return Math.min(w, h) / Math.max(w, h); }   // foto inteira
+function _ajfLimitar() {
+  const a = _ajf; a.z = Math.min(AJF.zoomMax, Math.max(_ajfZoomMin(), a.z));
+  const { s, w, h } = _ajfCobre(1);
+  const mx = Math.abs(w * s * a.z - 1) / 2, my = Math.abs(h * s * a.z - 1) / 2;   // em fração do quadro
+  a.x = Math.max(-mx, Math.min(mx, a.x)); a.y = Math.max(-my, Math.min(my, a.y));
+}
+
+// desenha a foto num quadro L×L (preview ou saída)
+function _ajfDesenhar(ctx, L, comBrilho) {
+  const a = _ajf, { s, w, h } = _ajfCobre(L);
+  ctx.save(); ctx.clearRect(0, 0, L, L);
+  if (comBrilho && a.brilho && 'filter' in ctx) ctx.filter = `brightness(${1 + a.brilho / 100})`;
+  const k = s * a.z;
+  if (w * k < L - 0.5 || h * k < L - 0.5) {      // sobra borda → fundo com a própria foto desfocada
+    const p = document.createElement('canvas'); p.width = p.height = 24;
+    const pc = p.getContext('2d'); pc.translate(12, 12); pc.rotate(a.rot * Math.PI / 180);
+    const ps = Math.max(24 / w, 24 / h); pc.drawImage(a.img, -a.img.naturalWidth * ps / 2, -a.img.naturalHeight * ps / 2, a.img.naturalWidth * ps, a.img.naturalHeight * ps);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(p, 0, 0, L, L); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, L, L);
+  }
+  ctx.translate(L / 2 + a.x * L, L / 2 + a.y * L); ctx.rotate(a.rot * Math.PI / 180);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(a.img, -a.img.naturalWidth * k / 2, -a.img.naturalHeight * k / 2, a.img.naturalWidth * k, a.img.naturalHeight * k);
+  ctx.restore();
+}
+
+function _ajfRender() {
+  const M = document.getElementById('ajfModal'); if (!M || !_ajf) return;
+  _ajfLimitar();
+  const cv = M.querySelector('canvas.ajf-main'), r = cv.getBoundingClientRect();
+  const L = Math.round(Math.max(1, r.width) * Math.min(2, window.devicePixelRatio || 1));
+  if (cv.width !== L) { cv.width = cv.height = L; }
+  _ajfDesenhar(cv.getContext('2d'), L, false);
+  const filtro = _ajf.brilho ? `brightness(${1 + _ajf.brilho / 100})` : '';
+  cv.style.filter = filtro;
+  // miniaturas: vitrine (quadrada) e detalhe do prato (faixa do meio)
+  const v = M.querySelector('.ajf-pv'), d = M.querySelector('.ajf-pd');
+  v.getContext('2d').drawImage(cv, 0, 0, L, L, 0, 0, v.width, v.height);
+  const fy = (1 - AJF.faixaDetalhe) / 2 * L;
+  d.getContext('2d').drawImage(cv, 0, fy, L, L * AJF.faixaDetalhe, 0, 0, d.width, d.height);
+  v.style.filter = d.style.filter = filtro;
+  const zr = M.querySelector('#ajfZoom'); zr.min = _ajfZoomMin(); zr.value = _ajf.z;
+}
+
+function _ajfAbrir(file, prodId) {
+  _ajfCss();
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    if (_ajf && _ajf.url) URL.revokeObjectURL(_ajf.url);
+    _ajf = { img, url, prodId, rot: 0, z: 1, x: 0, y: 0, brilho: 0, ptrs: new Map() };
+    if (!document.getElementById('ajfModal')) _ajfMontar();
+    document.getElementById('ajfBrilho').value = 0;
+    _ajfRender();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); notify('Não consegui abrir essa imagem. Tenta outra (JPG ou PNG).', 'error'); };
+  img.src = url;
+}
+
+function _ajfMontar() {
+  const M = document.createElement('div'); M.id = 'ajfModal';
+  M.innerHTML = `<div class="ajf-box">
+    <h3>Ajustar a foto</h3>
+    <div class="ajf-sub">Arraste para enquadrar · dois dedos (ou a rodinha do mouse) para zoom</div>
+    <div class="ajf-palco"><canvas class="ajf-main"></canvas><div class="ajf-guia"></div>
+      <div class="ajf-faixa"><span>detalhe do prato</span></div><div class="ajf-dica">☝️ arraste a foto</div></div>
+    <div class="ajf-linha"><label>Zoom</label><button type="button" class="ajf-b" data-z="-1">−</button>
+      <input type="range" id="ajfZoom" max="${AJF.zoomMax}" step="0.01"><button type="button" class="ajf-b" data-z="1">+</button></div>
+    <div class="ajf-linha"><label>Brilho</label><input type="range" id="ajfBrilho" min="-30" max="30" step="1" value="0"></div>
+    <div class="ajf-acoes">
+      <button type="button" class="ajf-b" data-a="girar">↻ Girar</button>
+      <button type="button" class="ajf-b" data-a="inteira">Foto inteira</button>
+      <button type="button" class="ajf-b" data-a="preencher">Preencher</button>
+      <button type="button" class="ajf-b" data-a="trocar">Outra foto</button>
+    </div>
+    <div class="ajf-prev"><div><canvas class="ajf-pv" width="128" height="128" style="width:64px;height:64px"></canvas>vitrine</div>
+      <div><canvas class="ajf-pd" width="272" height="128" style="width:136px;height:64px"></canvas>detalhe do prato</div></div>
+    <div class="ajf-fim"><button type="button" class="ajf-b" data-a="cancelar">Cancelar</button>
+      <button type="button" class="ajf-b ajf-salvar" data-a="salvar">Salvar foto</button></div>
+  </div>`;
+  document.body.appendChild(M);
+  const palco = M.querySelector('.ajf-palco');
+  const zoomEm = (nz, cx, cy) => {   // zoom mantendo o ponto (cx, cy ∈ −.5..+.5 do quadro) parado
+    const a = _ajf, oz = a.z; a.z = Math.min(AJF.zoomMax, Math.max(_ajfZoomMin(), nz));
+    const f = a.z / oz; a.x = cx - (cx - a.x) * f; a.y = cy - (cy - a.y) * f; _ajfRender();
+  };
+  const rel = (e) => { const r = palco.getBoundingClientRect(); return [(e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5, r.width]; };
+  let pinca = null;
+  palco.addEventListener('pointerdown', (e) => {
+    palco.setPointerCapture(e.pointerId); _ajf.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    palco.classList.add('mexendo'); M.querySelector('.ajf-dica').style.opacity = 0;
+    if (_ajf.ptrs.size === 2) { const [p, q] = [..._ajf.ptrs.values()]; pinca = { d: Math.hypot(p[0] - q[0], p[1] - q[1]), z: _ajf.z }; }
+  });
+  palco.addEventListener('pointermove', (e) => {
+    const a = _ajf; if (!a || !a.ptrs.has(e.pointerId)) return;
+    const ant = a.ptrs.get(e.pointerId); a.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    const W = palco.getBoundingClientRect().width;
+    if (a.ptrs.size === 1) { a.x += (e.clientX - ant[0]) / W; a.y += (e.clientY - ant[1]) / W; _ajfRender(); }
+    else if (a.ptrs.size === 2 && pinca) {
+      const [p, q] = [...a.ptrs.values()], r = palco.getBoundingClientRect();
+      const cx = (p[0] + q[0]) / 2, cy = (p[1] + q[1]) / 2;
+      zoomEm(pinca.z * Math.hypot(p[0] - q[0], p[1] - q[1]) / pinca.d, (cx - r.left) / r.width - .5, (cy - r.top) / r.height - .5);
+    }
+  });
+  const solta = (e) => { if (!_ajf) return; _ajf.ptrs.delete(e.pointerId); if (_ajf.ptrs.size < 2) pinca = null; if (!_ajf.ptrs.size) palco.classList.remove('mexendo'); };
+  palco.addEventListener('pointerup', solta); palco.addEventListener('pointercancel', solta);
+  palco.addEventListener('wheel', (e) => { e.preventDefault(); const [cx, cy] = rel(e); zoomEm(_ajf.z * Math.exp(-e.deltaY * 0.0015), cx, cy); }, { passive: false });
+  M.querySelector('#ajfZoom').addEventListener('input', (e) => zoomEm(+e.target.value, 0, 0));
+  M.querySelector('#ajfBrilho').addEventListener('input', (e) => { _ajf.brilho = +e.target.value; _ajfRender(); });
+  M.querySelectorAll('[data-z]').forEach((b) => b.addEventListener('click', () => zoomEm(_ajf.z * (b.dataset.z > 0 ? 1.15 : 1 / 1.15), 0, 0)));
+  M.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = _ajf;
+    if (b.dataset.a === 'girar') { a.rot = (a.rot + 90) % 360; a.x = a.y = 0; _ajfRender(); }
+    if (b.dataset.a === 'inteira') { a.z = _ajfZoomMin(); a.x = a.y = 0; _ajfRender(); }
+    if (b.dataset.a === 'preencher') { a.z = 1; a.x = a.y = 0; _ajfRender(); }
+    if (b.dataset.a === 'trocar') { const inp = document.getElementById('_fotoProdInput'); inp.dataset.prodId = a.prodId; inp.click(); }
+    if (b.dataset.a === 'cancelar') _ajfFechar();
+    if (b.dataset.a === 'salvar') _ajfSalvar(b);
+  });
+  window.addEventListener('resize', () => _ajfRender());
+}
+
+function _ajfFechar() {
+  const M = document.getElementById('ajfModal'); if (M) M.remove();
+  if (_ajf && _ajf.url) URL.revokeObjectURL(_ajf.url); _ajf = null;
+}
+
+// gera o JPEG final (1200×1200) com o enquadramento e o brilho escolhidos
+function _ajfExportar() {
+  const L = AJF.saida, cv = document.createElement('canvas'); cv.width = cv.height = L;
+  const ctx = cv.getContext('2d');
+  const filtroNativo = 'filter' in ctx;
+  _ajfDesenhar(ctx, L, true);
+  if (_ajf.brilho && !filtroNativo) {             // Safari antigo: brilho na mão
+    const d = ctx.getImageData(0, 0, L, L), px = d.data, f = 1 + _ajf.brilho / 100;
+    for (let i = 0; i < px.length; i += 4) { px[i] = px[i] * f; px[i + 1] = px[i + 1] * f; px[i + 2] = px[i + 2] * f; }
+    ctx.putImageData(d, 0, 0);
+  }
+  return new Promise((ok, erro) => cv.toBlob((b) => (b ? ok(b) : erro(new Error('não gerou a imagem'))), 'image/jpeg', AJF.qualidade));
+}
+
+async function _ajfSalvar(btn) {
+  const id = _ajf.prodId; btn.disabled = true; btn.textContent = 'Enviando...';
+  try {
+    const blob = await _ajfExportar();
+    const ref = storage.ref(`clientes/${slug}/produtos/${id}/foto`);
+    await ref.put(blob, { contentType: 'image/jpeg' });
+    const url = await ref.getDownloadURL();
+    await db.collection(`clientes/${slug}/catalogoStatus`).doc(id).set({ foto: url }, { merge: true });
+    notify('Foto atualizada!');
+    _ajfFechar();
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Salvar foto';
+    notify('Erro ao enviar foto: ' + e.message, 'error');
+    console.error('[ajusteFoto]', e);
+  }
+}
+
 (function() {
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
   inp.id = '_fotoProdInput';
-  inp.onchange = async function() {
+  inp.onchange = function() {
     const file = this.files[0];
     const id   = this.dataset.prodId;
-    if (!file || !id) return;
-    notify('Enviando foto...', '');
-    try {
-      const ref = storage.ref(`clientes/${slug}/produtos/${id}/foto`);
-      await ref.put(file);
-      const url = await ref.getDownloadURL();
-      await db.collection(`clientes/${slug}/catalogoStatus`).doc(id).set({ foto: url }, { merge: true });
-      notify('Foto atualizada!');
-    } catch(e) {
-      notify('Erro ao enviar foto: ' + e.message, 'error');
-      console.error('[uploadFotoProd]', e);
-    }
     this.value = '';
+    if (!file || !id) return;
+    _ajfAbrir(file, id);   // abre o ajuste (zoom/enquadramento/brilho); o envio acontece no "Salvar foto"
   };
   document.body.appendChild(inp);
 })();
