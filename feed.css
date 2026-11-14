@@ -80,7 +80,11 @@ body > .hero, body > .led-bar, #bannerFechado, #pecaDeNovo, #catNav, #mainConten
 .fd-rb .fd-n { position: absolute; top: -4px; right: -4px; background: var(--fd-orange); color: #1a0a03; font-weight: 700; font-size: 11px; min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; padding: 0 4px; }
 
 /* abertura */
-.fd-slide.fd-intro { height: calc(100% - var(--fd-peek)); min-height: min-content; display: flex; flex-direction: column; justify-content: flex-end; padding: calc(env(safe-area-inset-top, 0px) + 112px) 18px 18px; }
+/* Safari não segura "min-height: min-content" + "justify-content: flex-end": com o "Peça de novo" o conteúdo
+   transbordava PARA CIMA, por baixo das categorias (Fred, 14/11/2026). Agora a abertura cresce com o conteúdo e
+   o "margin-top: auto" empurra tudo para baixo só quando sobra espaço. */
+.fd-slide.fd-intro { height: auto; min-height: calc(100% - var(--fd-peek)); display: flex; flex-direction: column; justify-content: flex-start; padding: calc(env(safe-area-inset-top, 0px) + 112px) 18px 18px; }
+.fd-intro .fd-in { margin-top: auto; }
 .fd-intro .fd-bg { inset: 0; filter: brightness(.85) saturate(1.1); transform: none; background-color: var(--fd-ink); background-repeat: no-repeat; background-size: auto 80%; background-position: 30% 0; animation: fdPan 16s ease-in-out infinite alternate; }
 @keyframes fdPan { from { background-position: 22% 0; } to { background-position: 85% 0; } }
 .fd-slide.fd-intro::after { background: linear-gradient(180deg, rgba(13,12,11,.75) 0%, rgba(13,12,11,.1) 30%, rgba(13,12,11,.25) 50%, rgba(13,12,11,.92) 80%, rgba(13,12,11,1) 100%); }
