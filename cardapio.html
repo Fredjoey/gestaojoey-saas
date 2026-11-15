@@ -1159,6 +1159,7 @@ function _previsaoParaGravar(tipo, agoraMs) {
 
 const CARDAPIO   = [];
 let _receitasOk = false;   // receitas reais carregadas (só aí a sacola é conferida contra o cardápio)
+let _enviandoPedido = false;   // finalizarPedido em andamento: a sacola não é mexida até gravar
 const CATEGORIAS = [];
 const CONFIG     = { nome:'Joey Pizza', wpp:'', taxa:5, pedidoMinimo:0, horario:'', end:'', bairros:[], horarios:{}, aberto:true, modos:null, tempo_delivery:'40-60 min', tempo_retirada:'20-30 min', tempo_local:'15-20 min', destaque:null };
 let EMOJI_CAT  = {};  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
@@ -2473,7 +2474,7 @@ async function _garantirAuthValida() {
 // sacola. Tira da sacola na hora em que o cardápio muda e confere de novo no "Finalizar".
 // Só confere com as receitas carregadas (no começo, ou na queda para o cardápio padrão, não mexe).
 function _tirarIndisponiveisDaSacola() {
-  if (!_receitasOk || !cart.length || checkoutStep === 4) return [];
+  if (!_receitasOk || _enviandoPedido || !cart.length || checkoutStep === 4) return [];
   const ok = new Set(CARDAPIO.map(p => String(p.id)));
   const fora = cart.filter(i => !ok.has(String(i.id)));
   if (fora.length) cart = cart.filter(i => ok.has(String(i.id)));
@@ -2493,7 +2494,14 @@ function _avisarIndisponiveisNaSacola() {
 }
 
 function finalizarPedido() {
+  // Sacola vazia nunca vira pedido (Fred, 14/11/2026: #37018 e #37026 saíram com 0 itens).
+  if (!cart.length || !cart.some(i => (i.qty || 0) > 0)) {
+    alert('Sua sacola está vazia. Escolha seus itens no cardápio antes de finalizar.');
+    checkoutStep = 1; renderCartContent(); updateCartBtn();
+    return;
+  }
   if (!formaPag) { alert('Selecione a forma de pagamento.'); return; }
+  if (_enviandoPedido) return;
   {
     const fora = _tirarIndisponiveisDaSacola();
     if (fora.length) {
@@ -2507,6 +2515,11 @@ function finalizarPedido() {
   const btn = document.getElementById('btnFinalizar');
   btn.textContent = 'Enviando pedido...';
   btn.disabled = true;
+  // Foto da sacola NO CLIQUE: o envio é assíncrono (auth + contador) e, se o cardápio atualizar no meio
+  // (estoque baixando, item ocultado), a sacola global podia ser esvaziada e o pedido ir com 0 itens.
+  const _itensPedido = cart.map(i => Object.assign({}, i));
+  const _subtotalPedido = cartTotal();
+  _enviandoPedido = true;
 
   const troco = formaPag==='dinheiro' && document.getElementById('fTroco')
     ? parseFloat(document.getElementById('fTroco').value)||0 : 0;
@@ -2547,11 +2560,11 @@ function finalizarPedido() {
           hora: new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
           data: new Date().toLocaleDateString('pt-BR'),
           cliente: clienteData,
-          itens: cart,
-          subtotal: cartTotal(),
+          itens: _itensPedido,
+          subtotal: _subtotalPedido,
           entrega: tipoEntrega,
           taxaEntrega: taxaEntregaAtual(),
-          total: cartTotal() + taxaEntregaAtual(),
+          total: _subtotalPedido + taxaEntregaAtual(),
           pagamento: formaPag,
           troco: troco,
           status: 'novo',
@@ -2573,6 +2586,7 @@ function finalizarPedido() {
       });
     })
     .then(pedido => {
+      _enviandoPedido = false;
       ultimoPedido = pedido;
       const _mesaAtiva = sessionStorage.getItem('mesaAtiva');
       if (_mesaAtiva) atualizarMesaComPedido(pedido, _mesaAtiva);
@@ -2588,6 +2602,7 @@ function finalizarPedido() {
       _gpsEntrega = null;  // a coordenada era deste pedido; o próximo pede de novo
     })
     .catch(err => {
+      _enviandoPedido = false;
       const code = (err && err.code) ? String(err.code) : '';
       const msg  = (err && err.message) ? err.message : String(err);
       console.error('[finalizarPedido] FALHA ao enviar pedido — code:', code || '(sem código)', '| message:', msg, err);
