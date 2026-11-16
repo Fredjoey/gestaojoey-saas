@@ -7046,11 +7046,223 @@ function renderCardapioEditor() {
         </div>`;
     });
   });
-  el.innerHTML = html;
+  el.innerHTML = _htmlInsumosEsgotados() + html;
 }
 
 function toggleReceita(id, ativo) {
-  db.collection(`clientes/${slug}/catalogoStatus`).doc(id).set({ ativo }, { merge: true });
+  // ligar à mão tira a marca do "esgotar insumo" (o "chegou X" depois não mexe mais nele)
+  db.collection(`clientes/${slug}/catalogoStatus`).doc(id).set(ativo ? { ativo, esgotadoPor: firebase.firestore.FieldValue.delete() } : { ativo }, { merge: true });
+}
+
+// ── Esgotar por insumo (Fred, 15/11/2026) ───────────────────────────────────
+// "acabou o bacon": tira do cardápio, de uma vez, todo lanche cuja ficha técnica usa o insumo (inclusive
+// por sub-receita, ex.: Cebola Caramelizada leva bacon) e todo adicional com o insumo no nome.
+// "chegou bacon" devolve SÓ o que esse comando tirou: cada item guarda em `esgotadoPor` os insumos que o
+// tiraram do ar (um lanche sem bacon E sem alface só volta quando os dois voltarem), e o que já estava
+// desligado à mão não é mexido. Dá para usar pela Joey IA (o comando é lido aqui no painel, sem custo de
+// IA) ou pela caixa "Acabou um insumo?" no topo da aba Cardápio.
+let _insumosEsgotados = {};   // config/insumosEsgotados: { chave: { termo, em, produtos:[ids], adicionais:[ids] } }
+function _insNorm(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function _insChave(termo) { return _insNorm(termo).replace(/^(o|a|os|as|de|do|da)\s+/, ''); }
+// "bacon" casa "Bacon Fatiado (pronto)"; "queijo prato" casa "Queijo Prato Fatiado": cada palavra do termo
+// é o começo de alguma palavra do nome (aceita plural simples: "alfaces").
+function _insCasa(nome, chave) {
+  const ws = _insNorm(nome).split(' ');
+  const ts = String(chave || '').split(' ').filter(Boolean);
+  return ts.length > 0 && ts.every(t => {
+    const s = t.replace(/s$/, '');
+    return ws.some(w => w.startsWith(t) || (s.length >= 3 && w.startsWith(s)));
+  });
+}
+function _insUsaReceita(r, chave, vistos) {
+  return (r.ingredients || []).some(ing => {
+    const sub = recipes.find(x => (x.categoria || '') === 'Sub-receitas' && _insNorm(x.name) === _insNorm(ing.name));
+    if (sub) {
+      if (vistos.has(String(sub.id))) return false;
+      vistos.add(String(sub.id));
+      return _insUsaReceita(sub, chave, vistos);
+    }
+    return _insCasa(ing.name, chave);
+  });
+}
+function _itensComInsumo(termo) {
+  const chave = _insChave(termo);
+  if (chave.length < 3) return { chave, produtos: [], adicionais: [] };
+  const produtos = recipes.filter(r => (r.categoria || '') !== 'Sub-receitas' && _insUsaReceita(r, chave, new Set()));
+  const adicionais = adicionaisBiblioteca.filter(a => _insCasa(a.nome, chave));
+  return { chave, produtos, adicionais };
+}
+
+async function esgotarInsumo(termo) {
+  const { chave, produtos, adicionais } = _itensComInsumo(termo);
+  const r = { chave, termo: String(termo || '').trim(), produtos: [], adicionais: [], jaDesligados: [] };
+  if (!produtos.length && !adicionais.length) { r.naoAchou = true; return r; }
+  const FV = firebase.firestore.FieldValue, b = db.batch();
+  produtos.forEach(p => {
+    const st = catalogoStatusMap[p.id] || {};
+    const por = Array.isArray(st.esgotadoPor) ? st.esgotadoPor : [];
+    if (st.ativo === true || por.length) {
+      b.set(db.collection(`clientes/${slug}/catalogoStatus`).doc(String(p.id)), { ativo: false, esgotadoPor: FV.arrayUnion(chave) }, { merge: true });
+      r.produtos.push(p);
+    } else r.jaDesligados.push(p.name);
+  });
+  adicionais.forEach(a => {
+    const por = Array.isArray(a.esgotadoPor) ? a.esgotadoPor : [];
+    if (a.ativo !== false || por.length) {
+      b.set(db.collection(`clientes/${slug}/adicionais`).doc(String(a.id)), { ativo: false, esgotadoPor: FV.arrayUnion(chave) }, { merge: true });
+      r.adicionais.push(a);
+    } else r.jaDesligados.push(a.nome);
+  });
+  b.set(db.doc(`clientes/${slug}/config/insumosEsgotados`), {
+    [chave]: { termo: r.termo, em: Date.now(), produtos: r.produtos.map(p => String(p.id)), adicionais: r.adicionais.map(a => String(a.id)) },
+  }, { merge: true });
+  await b.commit();
+  return r;
+}
+
+async function voltarInsumo(termo) {
+  const pedida = _insChave(termo);
+  const salvas = Object.keys(_insumosEsgotados);
+  const chave = salvas.find(k => k === pedida) || salvas.find(k => _insCasa(k, pedida) || _insCasa(pedida, k)) || pedida;
+  const r = { chave, termo: (_insumosEsgotados[chave] && _insumosEsgotados[chave].termo) || String(termo || '').trim(), produtos: [], adicionais: [], seguemFora: [] };
+  // usam o insumo mas foram desligados à mão (sem marca do comando): não mexo, só aviso
+  r.desligadosAMao = _itensComInsumo(chave).produtos
+    .filter(p => { const st = catalogoStatusMap[p.id] || {}; return st.ativo !== true && !(Array.isArray(st.esgotadoPor) && st.esgotadoPor.length); })
+    .map(p => p.name);
+  const FV = firebase.firestore.FieldValue, b = db.batch();
+  let mexeu = false;
+  Object.keys(catalogoStatusMap).forEach(id => {
+    const por = Array.isArray(catalogoStatusMap[id].esgotadoPor) ? catalogoStatusMap[id].esgotadoPor : [];
+    if (!por.includes(chave)) return;
+    const resto = por.filter(x => x !== chave), rec = recipes.find(x => String(x.id) === String(id));
+    b.set(db.collection(`clientes/${slug}/catalogoStatus`).doc(String(id)),
+      resto.length ? { esgotadoPor: FV.arrayRemove(chave) } : { ativo: true, esgotadoPor: FV.delete() }, { merge: true });
+    (resto.length ? r.seguemFora : r.produtos).push(rec ? rec.name : id);
+    mexeu = true;
+  });
+  adicionaisBiblioteca.forEach(a => {
+    const por = Array.isArray(a.esgotadoPor) ? a.esgotadoPor : [];
+    if (!por.includes(chave)) return;
+    const resto = por.filter(x => x !== chave);
+    b.set(db.collection(`clientes/${slug}/adicionais`).doc(String(a.id)),
+      resto.length ? { esgotadoPor: FV.arrayRemove(chave) } : { ativo: true, esgotadoPor: FV.delete() }, { merge: true });
+    (resto.length ? r.seguemFora : r.adicionais).push(a.nome);
+    mexeu = true;
+  });
+  if (_insumosEsgotados[chave]) { b.set(db.doc(`clientes/${slug}/config/insumosEsgotados`), { [chave]: FV.delete() }, { merge: true }); mexeu = true; }
+  if (!mexeu) { r.naoEstava = true; return r; }
+  await b.commit();
+  return r;
+}
+
+function _listaNomes(xs, max) {
+  const n = xs.slice(0, max || 12);
+  return n.join(', ') + (xs.length > n.length ? ` e mais ${xs.length - n.length}` : '');
+}
+function _msgEsgotado(r) {
+  const nomeIns = r.termo.charAt(0).toUpperCase() + r.termo.slice(1);
+  const partes = [];
+  if (r.produtos.length) partes.push(`${r.produtos.length} ite${r.produtos.length === 1 ? 'm' : 'ns'}: ${_listaNomes(r.produtos.map(p => p.name))}`);
+  if (r.adicionais.length) partes.push(`adicional: ${_listaNomes(r.adicionais.map(a => a.nome))}`);
+  let m = `🚫 ${nomeIns} esgotado. Saiu do cardápio ${partes.join(' · ') || 'nada (já estava tudo desligado)'}.`;
+  if (r.jaDesligados.length) m += `\nJá estavam desligados à mão e continuam assim: ${_listaNomes(r.jaDesligados, 6)}.`;
+  m += `\nQuando chegar, é só escrever "chegou ${r.termo}".`;
+  return m;
+}
+function _msgVoltou(r) {
+  const nomeIns = r.termo.charAt(0).toUpperCase() + r.termo.slice(1);
+  const partes = [];
+  if (r.produtos.length) partes.push(`${r.produtos.length} ite${r.produtos.length === 1 ? 'm' : 'ns'}: ${_listaNomes(r.produtos)}`);
+  if (r.adicionais.length) partes.push(`adicional: ${_listaNomes(r.adicionais)}`);
+  let m = `✅ ${nomeIns} voltou. ${partes.length ? 'Voltaram para o cardápio ' + partes.join(' · ') + '.' : ''}`.trim();
+  if (r.seguemFora.length) m += `\nContinuam fora por outro insumo esgotado: ${_listaNomes(r.seguemFora, 6)}.`;
+  if (r.desligadosAMao && r.desligadosAMao.length) m += `\nLevam ${r.termo} mas foram desligados à mão, então não mexi (ligue na aba Cardápio se for o caso): ${_listaNomes(r.desligadosAMao, 8)}.`;
+  return m;
+}
+function _msgListaEsgotados() {
+  const ks = Object.keys(_insumosEsgotados);
+  if (!ks.length) return 'Nenhum insumo esgotado agora. Para esgotar, escreva por exemplo "acabou o bacon".';
+  return 'Esgotados agora:\n' + ks.map(k => {
+    const e = _insumosEsgotados[k] || {}, n = (e.produtos || []).length + (e.adicionais || []).length;
+    const h = e.em ? new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `• ${e.termo || k}: ${n} ite${n === 1 ? 'm' : 'ns'} fora${h ? ' desde ' + h : ''}`;
+  }).join('\n') + '\n\nPara devolver: "chegou <insumo>".';
+}
+
+// Comando escrito na Joey IA → { acao, termos } ou null (aí a pergunta vai para a IA normalmente).
+function _jiaComandoInsumo(txt) {
+  const t = String(txt || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[!?.]+$/g, '').replace(/\s+/g, ' ').trim();
+  const termos = s => s.split(/\s*,\s*|\s+e\s+/).map(x => x.replace(/^(o|a|os|as)\s+/, '').trim()).filter(x => x.length >= 3);
+  if (/^(o que|oque|quais?|qual)\b.*esgotad/.test(t) || /^(insumos? )?esgotados$/.test(t)) return { acao: 'listar', termos: [] };
+  let m = t.match(/^(?:joey,? )?(?:esgota|esgotar|esgote|esgotou|acabou|acabaram|nao tem mais|ficou sem|ficamos sem)\s+(.+)$/);
+  if (m) return { acao: 'esgotar', termos: termos(m[1]), explicito: /^(?:joey,? )?esgot/.test(t) };
+  m = t.match(/^(?:joey,? )?(?:voltou|volta|voltar|chegou|chegaram|repor|repoe|desesgota|desesgotar|ja tem|tem de novo)\s+(.+?)(?: de novo| denovo)?$/);
+  if (m) return { acao: 'voltar', termos: termos(m[1]) };
+  return null;
+}
+// Executa o comando; devolve o texto da resposta, ou null para mandar a pergunta à IA (nada casou).
+async function _jiaExecutarInsumo(cmd) {
+  if (cmd.acao === 'listar') return _msgListaEsgotados();
+  if (!recipes.length) return 'As fichas técnicas ainda estão carregando. Tenta de novo em alguns segundos.';
+  const msgs = [];
+  for (const termo of cmd.termos) {
+    if (cmd.acao === 'esgotar') {
+      const r = await esgotarInsumo(termo);
+      if (r.naoAchou) { if (!cmd.explicito && cmd.termos.length === 1) return null; msgs.push(`Não achei "${termo}" em nenhuma ficha técnica nem adicional.`); }
+      else msgs.push(_msgEsgotado(r));
+    } else {
+      const r = await voltarInsumo(termo);
+      if (r.naoEstava) {
+        if (cmd.termos.length === 1 && !_itensComInsumo(termo).produtos.length) return null;
+        msgs.push(`${termo.charAt(0).toUpperCase() + termo.slice(1)} não estava esgotado pelo comando, então nada mudou.` +
+          (r.desligadosAMao.length ? `\nLevam ${termo} e estão desligados à mão: ${_listaNomes(r.desligadosAMao, 8)}. Ligue na aba Cardápio se for o caso.` : ''));
+      }
+      else msgs.push(_msgVoltou(r));
+    }
+  }
+  return msgs.length ? msgs.join('\n\n') : null;
+}
+
+// Caixa "Acabou um insumo?" no topo da aba Cardápio
+function _htmlInsumosEsgotados() {
+  const atual = document.getElementById('insEsgInput')?.value || '';
+  const chips = Object.keys(_insumosEsgotados).sort().map(k => {
+    const e = _insumosEsgotados[k] || {}, n = (e.produtos || []).length + (e.adicionais || []).length;
+    return `<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.35);border-radius:999px;padding:3px 4px 3px 10px;font-size:12px;color:var(--text)">🚫 <b>${_esc(e.termo || k)}</b> <span style="color:var(--text3)">${n} ite${n === 1 ? 'm' : 'ns'} fora</span><button type="button" data-ins-voltar="${_esc(k)}" onclick="_uiVoltarInsumo(this.dataset.insVoltar)" style="border:none;background:#34d399;color:#05210f;font-weight:700;font-size:11px;border-radius:999px;padding:3px 9px;cursor:pointer">Chegou</button></span>`;
+  }).join('');
+  return `<div style="border:1px solid var(--border2);background:var(--bg3);border-radius:10px;padding:10px 12px;margin-bottom:12px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span style="font-size:12px;font-weight:700;color:var(--text)">Acabou um insumo?</span>
+      <input id="insEsgInput" value="${_esc(atual)}" placeholder="ex.: bacon" onkeydown="if(event.key==='Enter')_uiEsgotarInsumo()" style="flex:1;min-width:120px;max-width:220px;background:var(--bg2);border:1px solid var(--border2);border-radius:7px;color:var(--text);padding:6px 9px;font-size:13px">
+      <button type="button" onclick="_uiEsgotarInsumo()" style="border:1px solid rgba(255,107,107,.5);background:rgba(255,107,107,.15);color:#ff8a8a;font-weight:700;font-size:12px;border-radius:7px;padding:6px 12px;cursor:pointer">Esgotar</button>
+      <span style="font-size:11px;color:var(--text3)">tira do cardápio todo lanche e adicional que leva esse insumo na ficha técnica</span>
+    </div>
+    ${chips ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${chips}</div>` : ''}
+  </div>`;
+}
+async function _uiEsgotarInsumo() {
+  const inp = document.getElementById('insEsgInput');
+  const termo = (inp?.value || '').trim();
+  if (!termo) { inp?.focus(); return; }
+  const prev = _itensComInsumo(termo);
+  const nomes = prev.produtos.map(p => p.name).concat(prev.adicionais.map(a => 'adicional ' + a.nome));
+  if (!nomes.length) { notify(`Não achei "${termo}" em nenhuma ficha técnica nem adicional.`, 'error'); return; }
+  if (!confirm(`Esgotar ${termo}?\n\nSaem do cardápio:\n• ${nomes.join('\n• ')}`)) return;
+  try {
+    const r = await esgotarInsumo(termo);
+    if (inp) inp.value = '';
+    notify(`🚫 ${r.termo} esgotado: ${r.produtos.length + r.adicionais.length} ite${r.produtos.length + r.adicionais.length === 1 ? 'm' : 'ns'} fora do cardápio.`);
+  } catch (e) { notify('Erro ao esgotar: ' + (e.message || e), 'error'); }
+}
+async function _uiVoltarInsumo(chave) {
+  try {
+    const r = await voltarInsumo(chave);
+    notify(`✅ ${r.termo} voltou: ${r.produtos.length + r.adicionais.length} ite${r.produtos.length + r.adicionais.length === 1 ? 'm' : 'ns'} de volta${r.seguemFora.length ? ` (${r.seguemFora.length} seguem fora por outro insumo)` : ''}.`);
+  } catch (e) { notify('Erro: ' + (e.message || e), 'error'); }
 }
 
 // ── Adicionais: esgotar sem apagar da biblioteca ────────────────────────────
@@ -7129,7 +7341,7 @@ function renderAdicionaisEditor() {
 function toggleAdicionalAtivo(id, ativo) {
   const a = adicionaisBiblioteca.find(x => String(x.id) === String(id));
   const usos = _lanchesComAdicional(id);
-  db.collection(`clientes/${slug}/adicionais`).doc(String(id)).set({ ativo }, { merge: true })
+  db.collection(`clientes/${slug}/adicionais`).doc(String(id)).set(ativo ? { ativo, esgotadoPor: firebase.firestore.FieldValue.delete() } : { ativo }, { merge: true })
     .then(() => notify(ativo
       ? `✓ ${a?.nome || 'Adicional'} voltou ao cardápio.`
       : `✓ ${a?.nome || 'Adicional'} esgotado — saiu de ${usos} lanche(s).`))
@@ -12751,6 +12963,10 @@ function iniciarListenersFirestore() {
     catsOcultas = snap.exists ? (snap.data().ocultas || []) : [];
     if (document.getElementById('panel-cardapio').style.display !== 'none') renderCardapioPainel();
   });
+  db.doc(`clientes/${slug}/config/insumosEsgotados`).onSnapshot(snap => {
+    _insumosEsgotados = snap.exists ? (snap.data() || {}) : {};
+    if (document.getElementById('panel-cardapio').style.display !== 'none') renderCardapioEditor();
+  }, err => console.warn('[insumosEsgotados]', err));
   db.doc(`clientes/${slug}/config/prodOrdem`).onSnapshot(snap => {
     prodOrdem = snap.exists ? snap.data() : {};
     if (document.getElementById('panel-cardapio').style.display !== 'none') renderCardapioEditor();
@@ -14680,6 +14896,21 @@ async function askJoeyIA() {
   const btn = document.getElementById('jiaBtn');
   const pergunta = ((ta && ta.value) || '').trim();
   if (!pergunta) { if (ta) ta.focus(); return; }
+  // "acabou o bacon" / "chegou bacon" / "o que está esgotado?" → resolve aqui, sem IA
+  const _cmdIns = _jiaComandoInsumo(pergunta);
+  if (_cmdIns) {
+    _jiaBusy = true;
+    let resp = null;
+    try { resp = await _jiaExecutarInsumo(_cmdIns); }
+    catch (e) { resp = '⚠️ Não consegui mudar o cardápio: ' + ((e && e.message) || e); }
+    _jiaBusy = false;
+    if (resp !== null) {
+      _jiaBolha('user', pergunta); _jiaBolha('joey', resp);
+      _jiaHist.push({ role: 'user', content: pergunta }); _jiaHist.push({ role: 'assistant', content: resp });
+      if (ta) { ta.value = ''; _jiaAutoSize(ta); ta.focus(); }
+      return;
+    }
+  }
   _jiaBusy = true;
   _jiaBolha('user', pergunta);
   _jiaHist.push({ role: 'user', content: pergunta });
