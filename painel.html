@@ -7129,9 +7129,13 @@ async function voltarInsumo(termo) {
   const chave = salvas.find(k => k === pedida) || salvas.find(k => _insCasa(k, pedida) || _insCasa(pedida, k)) || pedida;
   const r = { chave, termo: (_insumosEsgotados[chave] && _insumosEsgotados[chave].termo) || String(termo || '').trim(), produtos: [], adicionais: [], seguemFora: [] };
   // usam o insumo mas foram desligados à mão (sem marca do comando): não mexo, só aviso
-  r.desligadosAMao = _itensComInsumo(chave).produtos
-    .filter(p => { const st = catalogoStatusMap[p.id] || {}; return st.ativo !== true && !(Array.isArray(st.esgotadoPor) && st.esgotadoPor.length); })
-    .map(p => p.name);
+  const ocultas = (typeof catsOcultas !== 'undefined' && Array.isArray(catsOcultas)) ? catsOcultas : [];
+  const aMao = _itensComInsumo(chave).produtos
+    .filter(p => { const st = catalogoStatusMap[p.id] || {}; return st.ativo !== true && !(Array.isArray(st.esgotadoPor) && st.esgotadoPor.length) && !ocultas.includes(p.categoria || 'Outros'); });
+  const aMaoAd = _itensComInsumo(chave).adicionais.filter(a => a.ativo === false && !(Array.isArray(a.esgotadoPor) && a.esgotadoPor.length));
+  r.desligadosAMao = aMao.map(p => p.name).concat(aMaoAd.map(a => 'adicional ' + a.nome));
+  r.desligadosAMaoItens = aMao.map(p => ({ col: 'catalogoStatus', id: String(p.id), nome: p.name }))
+    .concat(aMaoAd.map(a => ({ col: 'adicionais', id: String(a.id), nome: 'adicional ' + a.nome })));
   const FV = firebase.firestore.FieldValue, b = db.batch();
   let mexeu = false;
   Object.keys(catalogoStatusMap).forEach(id => {
@@ -7179,7 +7183,6 @@ function _msgVoltou(r) {
   if (r.adicionais.length) partes.push(`adicional: ${_listaNomes(r.adicionais)}`);
   let m = `✅ ${nomeIns} voltou. ${partes.length ? 'Voltaram para o cardápio ' + partes.join(' · ') + '.' : ''}`.trim();
   if (r.seguemFora.length) m += `\nContinuam fora por outro insumo esgotado: ${_listaNomes(r.seguemFora, 6)}.`;
-  if (r.desligadosAMao && r.desligadosAMao.length) m += `\nLevam ${r.termo} mas foram desligados à mão, então não mexi (ligue na aba Cardápio se for o caso): ${_listaNomes(r.desligadosAMao, 8)}.`;
   return m;
 }
 function _msgListaEsgotados() {
@@ -7193,35 +7196,80 @@ function _msgListaEsgotados() {
 }
 
 // Comando escrito na Joey IA → { acao, termos } ou null (aí a pergunta vai para a IA normalmente).
-function _jiaComandoInsumo(txt) {
-  const t = String(txt || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[!?.]+$/g, '').replace(/\s+/g, ' ').trim();
-  const termos = s => s.split(/\s*,\s*|\s+e\s+/).map(x => x.replace(/^(o|a|os|as)\s+/, '').trim()).filter(x => x.length >= 3);
-  if (/^(o que|oque|quais?|qual)\b.*esgotad/.test(t) || /^(insumos? )?esgotados$/.test(t)) return { acao: 'listar', termos: [] };
-  let m = t.match(/^(?:joey,? )?(?:esgota|esgotar|esgote|esgotou|acabou|acabaram|nao tem mais|ficou sem|ficamos sem)\s+(.+)$/);
-  if (m) return { acao: 'esgotar', termos: termos(m[1]), explicito: /^(?:joey,? )?esgot/.test(t) };
-  m = t.match(/^(?:joey,? )?(?:voltou|volta|voltar|chegou|chegaram|repor|repoe|desesgota|desesgotar|ja tem|tem de novo)\s+(.+?)(?: de novo| denovo)?$/);
-  if (m) return { acao: 'voltar', termos: termos(m[1]) };
-  return null;
+// Entende o jeito natural de falar ("retornou o bacon", "o bacon está disponível, pode desesgotar",
+// "acabou bacon e alface", "tá sem queijo prato"): acha a intenção pelas palavras e o insumo pelas fichas
+// técnicas e adicionais. Sem insumo conhecido na frase, ou com intenção ambígua, vai para a IA.
+const _INS_STOP = new Set(('o a os as de do da dos das e em no na nos nas um uma uns umas para pra pro por pode podem ja esta estao ' +
+  'ta tao tem temos ter foi ficou ficamos acabou acabaram acabar acaba esgota esgotar esgotou esgote esgotado esgotada esgotados ' +
+  'voltou volta voltar voltaram retornou retorna retornar retornaram chegou chegaram chega chegar repor repoe repus reabasteceu ' +
+  'reabastecer disponivel disponiveis indisponivel indisponiveis venda vendas vender cardapio estoque mais sem com ok joey favor ' +
+  'agora hoje novo denovo nao sim todo todos toda todas item itens lanche lanches produto produtos insumo insumos liberar libera ' +
+  'liberou liberado ativar ativa desativar desativa tira tirar coloca colocar ai la aqui ja que DES').split(' '));
+function _insTemItens(termo) {
+  const r = _itensComInsumo(termo);
+  return r.produtos.length + r.adicionais.length > 0 || Object.prototype.hasOwnProperty.call(_insumosEsgotados, _insChave(termo));
 }
-// Executa o comando; devolve o texto da resposta, ou null para mandar a pergunta à IA (nada casou).
+function _insTermosNoTexto(t) {
+  const ws = t.split(' ').filter(w => w && !_INS_STOP.has(w));
+  const achados = [];
+  for (let i = 0; i < ws.length; i++) {
+    const dois = i + 1 < ws.length ? ws[i] + ' ' + ws[i + 1] : null;
+    if (dois && _insTemItens(dois)) { achados.push(dois); i++; continue; }
+    if (ws[i].length >= 3 && _insTemItens(ws[i])) achados.push(ws[i]);
+  }
+  return [...new Set(achados)];
+}
+function _jiaComandoInsumo(txt) {
+  const bruto = String(txt || '').trim();
+  const t = _insNorm(bruto).replace(/\bdes ?esgot\w*/g, 'DES');
+  if (!t) return null;
+  if (/esgotad/.test(t) && (/^(o que|oque|quais|qual|lista|listar|mostra|mostrar|ver)\b/.test(t) || /^(insumos )?esgotados$/.test(t))) return { acao: 'listar', termos: [] };
+  const voltar = /\bDES\b/.test(t) || /\b(retorn\w*|volt\w*|cheg\w*|reabastec\w*|repor|repoe|repus|liber\w*|de novo|denovo)\b/.test(t) || /\bdisponive(l|is)\b/.test(t);
+  const esgotar = /\besgot\w*/.test(t) || /\b(acab\w*|indisponive(l|is)|sem estoque|ficou sem|ficamos sem|ta sem|to sem|nao tem mais)\b/.test(t);
+  if (voltar === esgotar) return null;
+  const original = {};
+  bruto.split(/\s+/).forEach(w => { const n = _insNorm(w); if (n && !original[n]) original[n] = w.replace(/[^\p{L}\p{N}-]+/gu, '').toLowerCase(); });
+  const termos = _insTermosNoTexto(t).map(x => x.split(' ').map(w => original[w] || w).join(' '));
+  if (!termos.length) return null;
+  return { acao: /\?$/.test(bruto) ? 'status' : (voltar ? 'voltar' : 'esgotar'), termos };
+}
+function _msgStatus(termo) {
+  const ch = _insChave(termo), salvas = Object.keys(_insumosEsgotados);
+  const k = salvas.find(x => x === ch) || salvas.find(x => _insCasa(x, ch) || _insCasa(ch, x));
+  const nome = termo.charAt(0).toUpperCase() + termo.slice(1);
+  if (k) {
+    const e = _insumosEsgotados[k] || {}, n = (e.produtos || []).length + (e.adicionais || []).length;
+    const h = e.em ? new Date(e.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+    return `🚫 ${nome} está esgotado${h ? ' desde ' + h : ''}: ${n} ite${n === 1 ? 'm' : 'ns'} fora do cardápio. Para devolver: "chegou ${termo}".`;
+  }
+  return `✅ ${nome} não está esgotado. Para esgotar: "acabou ${termo}".`;
+}
+// Executa o comando; devolve o texto da resposta, ou null para mandar a pergunta à IA.
+let _jiaPendente = null;   // "quer que eu ligue estes?" esperando o "sim"
+async function _jiaLigarPendente() {
+  const p = _jiaPendente; _jiaPendente = null;
+  const FV = firebase.firestore.FieldValue, b = db.batch();
+  p.itens.forEach(x => b.set(db.collection(`clientes/${slug}/${x.col}`).doc(x.id), { ativo: true, esgotadoPor: FV.delete() }, { merge: true }));
+  await b.commit();
+  return `✅ Liguei de volta no cardápio: ${_listaNomes(p.itens.map(x => x.nome), 20)}.`;
+}
 async function _jiaExecutarInsumo(cmd) {
   if (cmd.acao === 'listar') return _msgListaEsgotados();
   if (!recipes.length) return 'As fichas técnicas ainda estão carregando. Tenta de novo em alguns segundos.';
   const msgs = [];
   for (const termo of cmd.termos) {
+    if (cmd.acao === 'status') { msgs.push(_msgStatus(termo)); continue; }
     if (cmd.acao === 'esgotar') {
       const r = await esgotarInsumo(termo);
-      if (r.naoAchou) { if (!cmd.explicito && cmd.termos.length === 1) return null; msgs.push(`Não achei "${termo}" em nenhuma ficha técnica nem adicional.`); }
-      else msgs.push(_msgEsgotado(r));
+      msgs.push(r.naoAchou ? `${termo.charAt(0).toUpperCase() + termo.slice(1)} já está esgotado.` : _msgEsgotado(r));
     } else {
       const r = await voltarInsumo(termo);
-      if (r.naoEstava) {
-        if (cmd.termos.length === 1 && !_itensComInsumo(termo).produtos.length) return null;
-        msgs.push(`${termo.charAt(0).toUpperCase() + termo.slice(1)} não estava esgotado pelo comando, então nada mudou.` +
-          (r.desligadosAMao.length ? `\nLevam ${termo} e estão desligados à mão: ${_listaNomes(r.desligadosAMao, 8)}. Ligue na aba Cardápio se for o caso.` : ''));
-      }
-      else msgs.push(_msgVoltou(r));
+      let m = r.naoEstava ? `${termo.charAt(0).toUpperCase() + termo.slice(1)} não estava esgotado pelo comando.` : _msgVoltou(r);
+      if (r.desligadosAMao.length) {
+        m += `\nEstes levam ${termo} e estão desligados à mão: ${_listaNomes(r.desligadosAMao, 12)}.\nQuer que eu ligue todos? Responda "sim".`;
+        _jiaPendente = { itens: (_jiaPendente ? _jiaPendente.itens : []).concat(r.desligadosAMaoItens) };
+      } else if (r.naoEstava) m += ' Nada mudou.';
+      msgs.push(m);
     }
   }
   return msgs.length ? msgs.join('\n\n') : null;
@@ -14896,7 +14944,18 @@ async function askJoeyIA() {
   const btn = document.getElementById('jiaBtn');
   const pergunta = ((ta && ta.value) || '').trim();
   if (!pergunta) { if (ta) ta.focus(); return; }
-  // "acabou o bacon" / "chegou bacon" / "o que está esgotado?" → resolve aqui, sem IA
+  // "sim" para "quer que eu ligue estes?" (pergunta feita pelo "chegou X")
+  if (_jiaPendente && /^(sim|pode|pode sim|isso|ok|liga|ligar|manda|bora|claro)\b/.test(_insNorm(pergunta))) {
+    _jiaBolha('user', pergunta);
+    let resp;
+    try { resp = await _jiaLigarPendente(); } catch (e) { resp = '⚠️ Não consegui ligar: ' + ((e && e.message) || e); }
+    _jiaBolha('joey', resp);
+    _jiaHist.push({ role: 'user', content: pergunta }); _jiaHist.push({ role: 'assistant', content: resp });
+    if (ta) { ta.value = ''; _jiaAutoSize(ta); ta.focus(); }
+    return;
+  }
+  _jiaPendente = null;   // qualquer outra mensagem cancela a pergunta pendente
+  // "acabou o bacon" / "retornou o bacon" / "o que está esgotado?" → resolve aqui, sem IA
   const _cmdIns = _jiaComandoInsumo(pergunta);
   if (_cmdIns) {
     _jiaBusy = true;
@@ -17603,7 +17662,7 @@ document.addEventListener('click', function(e) {
     </div>
     <div id="jiaMensagens" style="flex:1 1 auto; min-height:0; overflow-y:auto; padding:14px 16px; display:flex; flex-direction:column; gap:10px;"></div>
     <div style="flex:0 0 auto; display:flex; gap:8px; align-items:flex-end; padding:12px 16px; border-top:1px solid #2a2a2a;">
-      <textarea id="jiaPergunta" rows="1" oninput="_jiaAutoSize(this)" placeholder="Escreva sua pergunta e tecle Enter…" style="flex:1; box-sizing:border-box; background:#1a1a1a; border:1px solid #333; border-radius:10px; color:#eee; padding:9px 12px; font-size:13px; font-family:inherit; resize:none; max-height:96px; line-height:1.4;"></textarea>
+      <textarea id="jiaPergunta" rows="1" oninput="_jiaAutoSize(this)" placeholder="Pergunte algo, ou: acabou o bacon / chegou o bacon" style="flex:1; box-sizing:border-box; background:#1a1a1a; border:1px solid #333; border-radius:10px; color:#eee; padding:9px 12px; font-size:13px; font-family:inherit; resize:none; max-height:96px; line-height:1.4;"></textarea>
       <button id="jiaBtn" onclick="askJoeyIA()" style="flex:0 0 auto; background:var(--orange); color:#fff; border:none; border-radius:10px; padding:9px 16px; font-size:13px; font-weight:700; cursor:pointer;">Perguntar</button>
     </div>
   </div>
