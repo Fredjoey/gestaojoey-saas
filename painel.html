@@ -3942,6 +3942,7 @@ function _minutosEntrega(p) {
 }
 function renderKanban() {
   calcMetrics();
+  try { _calcRotas(); } catch (e) { console.warn('[rotas]', e); }
   const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   const lista = pedidosFiltrados();
   document.getElementById('kanbanBoard').innerHTML = KANBAN_COLS.map(col => {
@@ -4415,16 +4416,29 @@ function _logTag(p, km) {
   const b = (p.cliente && p.cliente.bairro) ? _esc(p.cliente.bairro) : '';
   return `<b>#${_esc(p.id)}</b>${b ? ' ' + b : ''} <span style="color:var(--text3)">${km.toFixed(1).replace('.', ',')} km</span>`;
 }
-function _renderRotasBar() {
-  const el = document.getElementById('rotasBar');
-  if (!el) return;
-  if (config.estabelecimentoLat == null || config.estabelecimentoLng == null) { el.innerHTML = ''; return; }
+let _rotasSug = [], _rotasPorPedido = new Map();   // id → ids que vão junto (cartões mostram o chip)
+function _calcRotas() {
+  _rotasSug = []; _rotasPorPedido = new Map();
+  if (config.estabelecimentoLat == null || config.estabelecimentoLng == null) return;
   const agora = Date.now();
   const loja = { lat: +config.estabelecimentoLat, lng: +config.estabelecimentoLng };
   const base = pedidos.filter(p => !p.arquivado && !(typeof _eh99 === 'function' && _eh99(p) && !(typeof _99Propria === 'function' && _99Propria(p))));
-  let sug = [];
-  try { sug = sugestoesLogistica(base, { loja, agora, preparoMin: _logPreparoMin(agora), prazo: p => _logPrazo(p, agora) }); }
+  try { _rotasSug = sugestoesLogistica(base, { loja, agora, preparoMin: _logPreparoMin(agora), prazo: p => _logPrazo(p, agora) }); }
   catch (e) { console.warn('[rotas]', e); }
+  _rotasSug.filter(s => s.tipo === 'junto').forEach(s => s.ids.forEach(id => _rotasPorPedido.set(String(id), s.ids.filter(x => String(x) !== String(id)))));
+}
+// chip no cartão: na cozinha "preparar junto", nos prontos "vai junto"
+function _rotaChip(p) {
+  const outros = _rotasPorPedido.get(String(p.id));
+  if (!outros || !outros.length || p.entrega !== 'delivery') return '';
+  const nomes = outros.map(id => { const o = pedidos.find(x => String(x.id) === String(id)); return '#' + _esc(id) + (o && o.cliente && o.cliente.bairro ? ' ' + _esc(o.cliente.bairro) : ''); }).join(', ');
+  const txt = p.status === 'pronto' ? 'Vai junto com' : 'Preparar junto com';
+  return `<div style="font-size:11px;font-weight:700;color:#60a5fa;background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.3);border-radius:7px;padding:4px 8px;margin:-2px 0 8px">🧭 ${txt} ${nomes}</div>`;
+}
+function _renderRotasBar() {
+  const el = document.getElementById('rotasBar');
+  if (!el) return;
+  const sug = _rotasSug;
   const porId = id => pedidos.find(p => String(p.id) === String(id));
   const mesmoMotoboy = ids => { const ms = ids.map(id => (porId(id) || {}).entregadorId); return ms[0] && ms.every(m => m === ms[0]); };
   const linhas = [];
@@ -4432,9 +4446,12 @@ function _renderRotasBar() {
     const p = porId(s.ids[0]); if (!p || p.entregadorId) return;
     linhas.push(`<div class="rota-l rota-urg">⏰ ${_logTag(p, s.kms[0])} está pronto e já passou ${s.atrasoMin} min do prazo. <b>Manda já.</b></div>`);
   });
-  sug.filter(s => s.tipo === 'junto' && s.esperaMin <= 8 && !mesmoMotoboy(s.ids)).forEach(s => {
+  sug.filter(s => s.tipo === 'junto' && !mesmoMotoboy(s.ids) && (s.esperaMin <= 8 || !s.ids.some(id => (porId(id) || {}).status === 'pronto'))).forEach(s => {
     const ps = s.ids.map(porId); if (ps.some(x => !x)) return;
-    if (!ps.some(p => p.status === 'pronto')) return;   // só aparece quando já dá para agir (algum pronto)
+    if (!ps.some(p => p.status === 'pronto')) {   // tudo ainda na cozinha: organizar o preparo
+      linhas.push(`<div class="rota-l">🍳 <b>Preparar junto:</b> ${ps.map((p, i) => _logTag(p, s.kms[i])).join(' → ')} · mesma rota, saem no mesmo motoboy</div>`);
+      return;
+    }
     const naoProntos = ps.filter(p => p.status !== 'pronto');
     const quando = s.todosProntos ? (ps.length === 2 ? 'os dois estão prontos' : 'todos estão prontos')
       : `${naoProntos.map(p => '#' + _esc(p.id)).join(' e ')} fica${naoProntos.length > 1 ? 'm' : ''} pronto${naoProntos.length > 1 ? 's' : ''} em ~${Math.max(1, s.esperaMin)} min, vale esperar`;
@@ -4449,7 +4466,7 @@ async function atribuirRota(idsCsv, motoboyId) {
   for (const id of String(idsCsv).split(',')) await atribuirMotoboy(id, motoboyId);
 }
 // redesenha a faixa de rotas a cada minuto (tempo de espera e prazos mudam sozinhos)
-setInterval(() => { try { _renderRotasBar(); } catch (e) {} }, 60000);
+setInterval(() => { try { _calcRotas(); _renderRotasBar(); } catch (e) {} }, 60000);
 
 function orderCardHtml(p) {
   const itensStr = (p.itens||[]).map(i => `${_esc(i.qty)}× ${_esc(i.nome)}`).join(', ');
@@ -4549,6 +4566,7 @@ function orderCardHtml(p) {
       <div class="oc-tipo">${p.entrega==='delivery'?'🛵 Delivery':p.entrega==='local'?'🍽️ No local':'🏠 Retirada'}</div>
       ${p.status === 'cancelado' ? '' : _timerPillHtml(p)}
       ${p.entrega==='delivery'&&p.cliente?`<div style="font-size:11px;color:var(--text2);margin:-2px 0 8px;line-height:1.35">📍 ${_esc(((p.cliente.rua||'')+(p.cliente.numero?', '+p.cliente.numero:''))||'—')}${p.cliente.bairro?' · '+_esc(p.cliente.bairro):''}${p.cliente.ref?`<br><span style="color:var(--orange)">Ref: ${_esc(p.cliente.ref)}</span>`:''}</div>`:''}
+      ${_rotaChip(p)}
       ${p.mesa ? `<div style="display:inline-flex;align-items:center;gap:5px;background:var(--orange);color:#fff;border-radius:6px;padding:4px 10px;margin-bottom:8px;font-size:12px;font-weight:700;letter-spacing:.2px">🍽️ ${_esc(p.mesaNome || ('Mesa ' + p.mesa))}</div>` : ''}
       ${pixTarjaHtml(p)}
       ${_badgePix}
