@@ -266,6 +266,12 @@ textarea.fi{resize:vertical;min-height:60px}
 .link-copy:hover{background:rgba(255,107,53,.2)}
 
 .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:500;align-items:center;justify-content:center;}
+/* Logística: faixa 🧭 Rotas em cima do quadro (Fred, 19/11/2026) */
+.rotas-bar{display:flex;flex-direction:column;gap:4px;padding:6px 12px;border-bottom:1px solid var(--border2);background:rgba(96,165,250,.06)}
+.rota-l{font-size:12.5px;color:var(--text2);line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rota-l b{color:var(--text)}
+.rota-urg{color:#fbbf24}
+.rota-sel{margin-left:auto;background:rgba(167,139,250,.12);color:#a78bfa;border:1px solid rgba(167,139,250,.3);border-radius:7px;font-size:11.5px;font-weight:600;padding:3px 8px;font-family:inherit;cursor:pointer}
 .modal-overlay.show{display:flex}
 .modal-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:1.75rem;width:90%;max-width:480px;max-height:90vh;overflow-y:auto;}
 .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem}
@@ -978,6 +984,7 @@ body.suporte-on #botAlertBanner{top:36px}
       </div>
       <div id="aniversariantesBar"></div>
       <div id="plantaoBar"></div>
+      <div id="rotasBar"></div>
       <div class="kanban-board" id="kanbanBoard"></div>
       <div class="sr-wrap" id="busca-results" style="display:none"></div>
     </div>
@@ -4004,6 +4011,7 @@ function renderKanban() {
       </div>`;
   }).join('');
   startPixTimers();
+  try { _renderRotasBar(); } catch (e) { console.warn('[rotas]', e); }
   startEntregaTimers();
   _ifoodCodigoRefocar();
   _ifoodNegRender();
@@ -4293,6 +4301,155 @@ async function desatribuirMotoboy(pedidoId) {
     notify('Entregador removido.', 'warning');
   } catch (e) { notify('Erro ao remover: ' + e.message, 'warning'); }
 }
+
+// ── Logística: quais pedidos de delivery saem juntos (Fred, 19/11/2026) ─────────────────────────
+// Puro (sem Firebase/DOM): recebe a lista de pedidos, a posição da loja e o prazo, devolve sugestões.
+// Mesma rota = o desvio para passar no 2º endereço é pequeno (até LOG.desvioKm em linha reta, que na
+// rua dá ~1,3×). Mesmo tempo = ficam prontos com até LOG.janelaMin de diferença. Não junta se algum
+// pedido estourar o prazo prometido por causa do outro.
+const LOG = { desvioKm: 0.8, distMaxKm: 3, janelaMin: 10, maxPorViagem: 3, kmh: 25, fatorRua: 1.3, paradaMin: 2, preparoPadraoMin: 20, folgaAtrasoMin: 7 };
+
+function _logKm(a, b) {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function _logPonto(p) {
+  if (p.gpsLat != null && p.gpsLng != null) return { lat: +p.gpsLat, lng: +p.gpsLng };
+  if (p.geoStatus === 'ok' && p.geoLat != null && p.geoLng != null) return { lat: +p.geoLat, lng: +p.geoLng };
+  return null;
+}
+function _logMs(v) { return v == null ? null : (typeof v === 'number' ? v : (v.toMillis ? v.toMillis() : (v.seconds ? v.seconds * 1000 : Date.parse(v)))); }
+// minutos de moto da loja até um ponto (linha reta × fator de rua)
+function _logMin(km) { return km * LOG.fatorRua / LOG.kmh * 60; }
+
+// Rota que passa pelos pontos na ordem do mais perto ao mais longe; devolve km e min com paradas.
+function _logRota(loja, itens) {
+  const ord = itens.slice().sort((a, b) => a.km - b.km);
+  let km = 0, ant = loja, chegada = [];
+  ord.forEach((x, i) => { km += _logKm(ant, x.pt); ant = x.pt; chegada.push({ id: x.p.id, min: _logMin(km) + i * LOG.paradaMin }); });
+  return { km, ord, chegada };
+}
+
+// pedidos: lista do painel; ctx = { loja:{lat,lng}, agora, prazoMin(p) -> ms do prazo prometido, preparoMin }
+function sugestoesLogistica(pedidos, ctx) {
+  const agora = ctx.agora;
+  const preparo = ctx.preparoMin || LOG.preparoPadraoMin;
+  const abertos = pedidos.filter(p => p.entrega === 'delivery' && !p.mesa && !p.saiuParaEntregaEm && !p.entregadorSaiu &&
+    ['novo', 'producao', 'pronto'].includes(p.status) && !(p.ifoodEntregaPor && p.ifoodEntregaPor !== 'MERCHANT'));
+  const itens = abertos.map(p => {
+    const pt = _logPonto(p); if (!pt) return null;
+    const pronto = p.status === 'pronto';
+    const prontoEm = pronto ? (_logMs(p.prontoEm) || agora) : Math.max(agora + 2 * 60000, (_logMs(p.ts) || agora) + preparo * 60000);
+    return { p, pt, km: _logKm(ctx.loja, pt), pronto, prontoEm, prazo: ctx.prazo(p) };
+  }).filter(Boolean);
+
+  const compat = (a, b) => {
+    const dAB = _logKm(a.pt, b.pt);
+    if (dAB > LOG.distMaxKm) return false;
+    const desvio = Math.min(a.km, b.km) + dAB - Math.max(a.km, b.km);
+    return desvio <= LOG.desvioKm && Math.abs(a.prontoEm - b.prontoEm) <= LOG.janelaMin * 60000;
+  };
+  // atraso de cada pedido se o grupo sair quando o último ficar pronto
+  const avaliar = grupo => {
+    const saida = Math.max(agora, ...grupo.map(x => x.prontoEm));
+    const r = _logRota(ctx.loja, grupo);
+    const atrasos = r.chegada.map(c => { const x = grupo.find(g => g.p.id === c.id); return { x, chega: saida + c.min * 60000, atrasoMin: (saida + c.min * 60000 - x.prazo) / 60000 }; });
+    return { saida, r, atrasos };
+  };
+  const sozinho = x => avaliar([x]).atrasos[0].atrasoMin;
+
+  // agrupa: começa pelo mais urgente (menor folga) e encaixa os compatíveis
+  const livres = itens.slice().sort((a, b) => (a.prazo - _logMin(a.km) * 60000) - (b.prazo - _logMin(b.km) * 60000));
+  const usados = new Set(), grupos = [];
+  for (const a of livres) {
+    if (usados.has(a.p.id)) continue;
+    let g = [a];
+    // candidatos: primeiro os já prontos, depois os mais perto de quem já está no grupo
+    const perto = b => Math.min(...g.map(x => _logKm(x.pt, b.pt)));
+    const cands = livres.filter(b => b !== a && !usados.has(b.p.id))
+      .sort((b1, b2) => (b2.pronto - b1.pronto) || (perto(b1) - perto(b2)));
+    for (const b of cands) {
+      if (g.length >= LOG.maxPorViagem || usados.has(b.p.id) || g.includes(b)) continue;
+      if (!g.every(x => compat(x, b))) continue;
+      const teste = avaliar(g.concat(b));
+      // junta só se ninguém chegar mais de LOG.folgaAtrasoMin depois do que chegaria indo sozinho
+      const piora = teste.atrasos.some(t => t.atrasoMin > sozinho(t.x) + LOG.folgaAtrasoMin);
+      if (!piora) g = g.concat(b);
+    }
+    if (g.length > 1) { g.forEach(x => usados.add(x.p.id)); grupos.push(g); }
+  }
+
+  const out = [];
+  grupos.forEach(g => {
+    const av = avaliar(g);
+    const todosProntos = g.every(x => x.pronto);
+    const espera = Math.max(0, Math.round((av.saida - agora) / 60000));
+    out.push({ tipo: 'junto', ids: av.r.ord.map(x => x.p.id), bairros: av.r.ord.map(x => (x.p.cliente && x.p.cliente.bairro) || ''),
+      kms: av.r.ord.map(x => x.km), todosProntos, esperaMin: espera,
+      // quanto cada um chega mais tarde por ir junto (só o que pesa: 3 min ou mais)
+      extras: av.atrasos.map(t => ({ id: t.x.p.id, min: Math.round(t.atrasoMin - sozinho(t.x)) })).filter(e => e.min >= 3) });
+  });
+  // atrasados que saem sozinhos: manda já
+  itens.filter(x => !usados.has(x.p.id) && x.pronto).forEach(x => {
+    const at = sozinho(x);
+    if (at > -3) out.push({ tipo: 'urgente', ids: [x.p.id], bairros: [(x.p.cliente && x.p.cliente.bairro) || ''], kms: [x.km], atrasoMin: Math.round(at) });
+  });
+  return out;
+}
+
+
+// ── Faixa "🧭 Rotas" em cima do quadro de pedidos ───────────────────────────
+function _logPreparoMin(agora) {
+  // mediana entrada → pronto dos delivery que ficaram prontos nas últimas 2 h (fallback LOG.preparoPadraoMin)
+  const xs = pedidos.filter(p => p.entrega === 'delivery' && _logMs(p.prontoEm) && agora - _logMs(p.prontoEm) < 2 * 3600e3 && p.ts)
+    .map(p => (_logMs(p.prontoEm) - p.ts) / 60000).filter(m => m > 3 && m < 120).sort((a, b) => a - b);
+  return xs.length >= 3 ? xs[Math.floor(xs.length / 2)] : LOG.preparoPadraoMin;
+}
+function _logPrazo(p, agora) {
+  const i = (typeof _timerEntregaInfo === 'function') ? _timerEntregaInfo(p) : null;
+  return i && isFinite(i.limite) ? i.limite : (p.ts || agora) + 45 * 60000;
+}
+function _logTag(p, km) {
+  const b = (p.cliente && p.cliente.bairro) ? _esc(p.cliente.bairro) : '';
+  return `<b>#${_esc(p.id)}</b>${b ? ' ' + b : ''} <span style="color:var(--text3)">${km.toFixed(1).replace('.', ',')} km</span>`;
+}
+function _renderRotasBar() {
+  const el = document.getElementById('rotasBar');
+  if (!el) return;
+  if (config.estabelecimentoLat == null || config.estabelecimentoLng == null) { el.innerHTML = ''; return; }
+  const agora = Date.now();
+  const loja = { lat: +config.estabelecimentoLat, lng: +config.estabelecimentoLng };
+  const base = pedidos.filter(p => !p.arquivado && !(typeof _eh99 === 'function' && _eh99(p) && !(typeof _99Propria === 'function' && _99Propria(p))));
+  let sug = [];
+  try { sug = sugestoesLogistica(base, { loja, agora, preparoMin: _logPreparoMin(agora), prazo: p => _logPrazo(p, agora) }); }
+  catch (e) { console.warn('[rotas]', e); }
+  const porId = id => pedidos.find(p => String(p.id) === String(id));
+  const mesmoMotoboy = ids => { const ms = ids.map(id => (porId(id) || {}).entregadorId); return ms[0] && ms.every(m => m === ms[0]); };
+  const linhas = [];
+  sug.filter(s => s.tipo === 'urgente' && s.atrasoMin >= 0).forEach(s => {
+    const p = porId(s.ids[0]); if (!p || p.entregadorId) return;
+    linhas.push(`<div class="rota-l rota-urg">⏰ ${_logTag(p, s.kms[0])} está pronto e já passou ${s.atrasoMin} min do prazo. <b>Manda já.</b></div>`);
+  });
+  sug.filter(s => s.tipo === 'junto' && s.esperaMin <= 8 && !mesmoMotoboy(s.ids)).forEach(s => {
+    const ps = s.ids.map(porId); if (ps.some(x => !x)) return;
+    if (!ps.some(p => p.status === 'pronto')) return;   // só aparece quando já dá para agir (algum pronto)
+    const naoProntos = ps.filter(p => p.status !== 'pronto');
+    const quando = s.todosProntos ? (ps.length === 2 ? 'os dois estão prontos' : 'todos estão prontos')
+      : `${naoProntos.map(p => '#' + _esc(p.id)).join(' e ')} fica${naoProntos.length > 1 ? 'm' : ''} pronto${naoProntos.length > 1 ? 's' : ''} em ~${Math.max(1, s.esperaMin)} min, vale esperar`;
+    const at = s.extras.length ? ` · <span style="color:var(--text3)">${s.extras.map(a => '#' + _esc(a.id) + ' chega ~' + a.min + ' min mais tarde').join(', ')}</span>` : '';
+    const sel = _motoboysAtivos.length ? `<select class="rota-sel" onchange="atribuirRota('${s.ids.map(_wppIdJs).join(',')}', this.value); this.selectedIndex=0"><option value="">🛵 Atribuir juntos a…</option>${_mbOpts()}</select>` : '';
+    linhas.push(`<div class="rota-l">🧭 <b>Mesma rota:</b> ${ps.map((p, i) => _logTag(p, s.kms[i])).join(' → ')} · ${quando}${at}${sel}</div>`);
+  });
+  el.innerHTML = linhas.length ? `<div class="rotas-bar">${linhas.slice(0, 5).join('')}</div>` : '';
+}
+async function atribuirRota(idsCsv, motoboyId) {
+  if (!motoboyId) return;
+  for (const id of String(idsCsv).split(',')) await atribuirMotoboy(id, motoboyId);
+}
+// redesenha a faixa de rotas a cada minuto (tempo de espera e prazos mudam sozinhos)
+setInterval(() => { try { _renderRotasBar(); } catch (e) {} }, 60000);
 
 function orderCardHtml(p) {
   const itensStr = (p.itens||[]).map(i => `${_esc(i.qty)}× ${_esc(i.nome)}`).join(', ');
