@@ -11995,8 +11995,31 @@ function _ifoodLojaOuvir() {
     _ifoodLoja = snap.exists ? snap.data() : null;
     _iflResultados();
     _ifoodLojaRender();
+    _iflSincronizarHorarios();
   }, e => console.warn('[iFood loja] listener:', e.message));
   if (!_iflTimer) _iflTimer = setInterval(() => { if (_iflLigado()) _ifoodLojaRender(); }, 30000);
+}
+
+// Horários do iFood seguem os do Gestão sozinhos (Fred, 20/11/2026: o almoço de sex–dom entrou nas Configurações,
+// ninguém apertou "Enviar os horários" e o iFood ficou só com a noite — loja fechada no almoço). Quando os turnos
+// do Gestão (config/loja.horarios) diferem dos que o serviço leu do iFood (ifoodLoja.horarios), o painel manda o
+// mesmo comando do botão. Só horários: o Aberto/Fechado continua sem mexer no iFood. No máximo 1 envio por hora
+// por painel aberto, para não insistir se o iFood recusar.
+let _iflAutoHorariosEm = 0, _iflHorariosVistos = null;
+function _iflChaveTurnos(ts) { return (ts || []).map(t => t.dayOfWeek + '@' + t.start + '+' + t.duration).sort().join('|'); }
+function _iflSincronizarHorarios() {
+  try {
+    if (!_iflLigado() || _iflCmdPendente) return;
+    const lidos = _ifoodLoja.horarios && Array.isArray(_ifoodLoja.horarios.turnos) ? _ifoodLoja.horarios.turnos : null;
+    if (!lidos) return;                                  // o serviço ainda não leu os horários do iFood
+    const p = _iflTurnosDoPainel();
+    if (!p || !p.turnos) return;                         // horário inválido no Gestão: não envia
+    if (_iflChaveTurnos(p.turnos) === _iflChaveTurnos(lidos)) return;
+    if (Date.now() - _iflAutoHorariosEm < 60 * 60000) return;
+    _iflAutoHorariosEm = Date.now();
+    console.log('[iFood] horários do Gestão diferentes dos do iFood — enviando', p.turnos);
+    _iflComando({ acao: 'horarios', turnos: p.turnos });
+  } catch (e) { console.warn('[iFood] sincronizar horários:', e); }
 }
 
 // Resposta do serviço ao NOSSO comando (mesmo id) e ao Aberto/Fechado do painel (campo toggle).
@@ -13151,6 +13174,14 @@ function iniciarListenersFirestore() {
     _setImpressaoUI(config.impressaoAtiva === true);
     _gjpCarregar();
     if (document.getElementById('panel-config').style.display !== 'none') { renderDestaqueOpts(); carregarConfig(); }
+    // mudou o horário no Gestão → o iFood acompanha (config/loja muda toda hora por outros campos: só zera a espera
+    // quando os horários em si mudaram)
+    if (typeof _iflSincronizarHorarios === 'function') {
+      const hj = JSON.stringify(config.horarios || {});
+      if (_iflHorariosVistos !== null && hj !== _iflHorariosVistos) _iflAutoHorariosEm = 0;
+      _iflHorariosVistos = hj;
+      _iflSincronizarHorarios();
+    }
   });
 
   // Receitas do Sistema Joey (segundo Firebase — leitura apenas)
