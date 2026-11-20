@@ -4427,12 +4427,12 @@ function _calcRotas() {
   catch (e) { console.warn('[rotas]', e); }
   _rotasSug.filter(s => s.tipo === 'junto').forEach(s => s.ids.forEach(id => _rotasPorPedido.set(String(id), s.ids.filter(x => String(x) !== String(id)))));
 }
-// chip no cartão: na cozinha "preparar junto", nos prontos "vai junto"
+// chip no cartão dos prontos: "vai junto com #…"
 function _rotaChip(p) {
   const outros = _rotasPorPedido.get(String(p.id));
-  if (!outros || !outros.length || p.entrega !== 'delivery') return '';
+  if (!outros || !outros.length || p.entrega !== 'delivery' || p.status !== 'pronto') return '';   // só nos prontos (balcão)
   const nomes = outros.map(id => { const o = pedidos.find(x => String(x.id) === String(id)); return '#' + _esc(id) + (o && o.cliente && o.cliente.bairro ? ' ' + _esc(o.cliente.bairro) : ''); }).join(', ');
-  const txt = p.status === 'pronto' ? 'Vai junto com' : 'Preparar junto com';
+  const txt = 'Vai junto com';
   return `<div style="font-size:11px;font-weight:700;color:#60a5fa;background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.3);border-radius:7px;padding:4px 8px;margin:-2px 0 8px">🧭 ${txt} ${nomes}</div>`;
 }
 function _renderRotasBar() {
@@ -4446,12 +4446,11 @@ function _renderRotasBar() {
     const p = porId(s.ids[0]); if (!p || p.entregadorId) return;
     linhas.push(`<div class="rota-l rota-urg">⏰ ${_logTag(p, s.kms[0])} está pronto e já passou ${s.atrasoMin} min do prazo. <b>Manda já.</b></div>`);
   });
-  sug.filter(s => s.tipo === 'junto' && !mesmoMotoboy(s.ids) && (s.esperaMin <= 8 || !s.ids.some(id => (porId(id) || {}).status === 'pronto'))).forEach(s => {
+  sug.filter(s => s.tipo === 'junto' && s.esperaMin <= 8 && !mesmoMotoboy(s.ids)).forEach(s => {
     const ps = s.ids.map(porId); if (ps.some(x => !x)) return;
-    if (!ps.some(p => p.status === 'pronto')) {   // tudo ainda na cozinha: organizar o preparo
-      linhas.push(`<div class="rota-l">🍳 <b>Preparar junto:</b> ${ps.map((p, i) => _logTag(p, s.kms[i])).join(' → ')} · mesma rota, saem no mesmo motoboy</div>`);
-      return;
-    }
+    // Só para o balcão, que decide o despacho (Fred, 19/11/2026: o broiler não vê o painel e a sugestão muda com o
+    // tempo, então nada vai para a cozinha nem para a comanda). Aparece quando já dá para agir: algum pronto.
+    if (!ps.some(p => p.status === 'pronto')) return;
     const naoProntos = ps.filter(p => p.status !== 'pronto');
     const quando = s.todosProntos ? (ps.length === 2 ? 'os dois estão prontos' : 'todos estão prontos')
       : `${naoProntos.map(p => '#' + _esc(p.id)).join(' e ')} fica${naoProntos.length > 1 ? 'm' : ''} pronto${naoProntos.length > 1 ? 's' : ''} em ~${Math.max(1, s.esperaMin)} min, vale esperar`;
