@@ -16822,6 +16822,7 @@ let _fechamentosHoje = [];
 let _rdFechListener = null;
 let _rdLoteCancelado = false;
 let _rdPeriodo = 'hoje';
+let _rdFiltroPag = null; // Relatório do Dia: card de pagamento clicado (filtra a lista); '__frete' = pedidos com frete
 let _rdInicio = null, _rdFim = null;
 
 function setRdPeriodo(p, btn) {
@@ -16903,6 +16904,7 @@ function _nfBadge(srcId) {
 
 function _pagKey(pag) {
   var p = (pag || '').toLowerCase();
+  if (p.indexOf('ifood') >= 0) return 'iFood';
   if (p.indexOf('pix') >= 0) return 'Pix';
   if (p.indexOf('dinheiro') >= 0) return 'Dinheiro';
   if (p.indexOf('cr') >= 0) return 'Credito';
@@ -16945,7 +16947,7 @@ function renderRelatorioDia() {
     allItems.push({ tipo: 'pedido', id: p.id, srcId: p.id, ref: String(p.id),
       cliente: (p.cliente && p.cliente.nome) || (p.mesa ? 'Mesa ' + p.mesa : '&mdash;'),
       itens: p.itens || [], pagamento: pag || '&mdash;', total: p.total || 0,
-      status: p.status || '' });
+      status: p.status || '', frete: p.taxaEntrega || p.frete || 0 });
   });
   if (_rdPeriodo === 'hoje') {
     _fechamentosHoje.forEach(function(f) {
@@ -16976,18 +16978,30 @@ function renderRelatorioDia() {
   });
   var pgCards = Object.keys(pgTotais).map(function(key) {
     var v = pgTotais[key];
-    return '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 16px">'
+    return '<div ' + _rdCardAttr(key) + '>'
       + _pagChip(v.pag)
       + '<div style="font-size:18px;font-weight:700;color:var(--text);margin-top:6px">R$ ' + v.val.toFixed(2).replace('.',',') + '</div>'
       + '<div style="font-size:11px;color:var(--text2);margin-top:2px">' + v.qtd + ' transac&atilde;o' + (v.qtd !== 1 ? 'oes' : '') + '</div></div>';
   }).join('');
   if (freteTotal > 0) {
-    pgCards += '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px 16px">'
+    pgCards += '<div ' + _rdCardAttr('__frete') + '>'
       + '<span class="pag-chip" style="background:rgba(251,191,36,.15);color:#fbbf24">&#x1F6F5; Frete</span>'
       + '<div style="font-size:18px;font-weight:700;color:var(--text);margin-top:6px">R$ ' + freteTotal.toFixed(2).replace('.',',') + '</div>'
       + '<div style="font-size:11px;color:var(--text2);margin-top:2px">' + freteQtd + ' pedido' + (freteQtd !== 1 ? 's' : '') + '</div></div>';
   }
-  var rows = allItems.map(function(item) {
+  var itensLista = allItems, filtroBar = '';
+  if (_rdFiltroPag) {
+    itensLista = allItems.filter(function(item) {
+      if (item.status === 'cancelado' || item.tipo === 'fechamento') return false;
+      return _rdFiltroPag === '__frete' ? item.frete > 0 : _pagKey(item.pagamento) === _rdFiltroPag;
+    });
+    var fNome = _rdFiltroPag === '__frete' ? 'Frete' : ((pgTotais[_rdFiltroPag] && pgTotais[_rdFiltroPag].pag) || _rdFiltroPag);
+    var fSoma = itensLista.reduce(function(s, x) { return s + (_rdFiltroPag === '__frete' ? x.frete : x.total); }, 0);
+    filtroBar = '<div style="background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.35);border-radius:10px;padding:10px 16px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
+      + '<span style="font-size:13px;color:var(--text)">Mostrando s&oacute; <b>' + fNome + '</b> &middot; ' + itensLista.length + ' pedido' + (itensLista.length !== 1 ? 's' : '') + ' &middot; <b style="color:var(--orange)">R$ ' + fSoma.toFixed(2).replace('.',',') + '</b>' + (_rdFiltroPag === '__frete' ? ' de frete' : '') + '</span>'
+      + '<button onclick="rdFiltrarPag(null)" style="background:transparent;border:1px solid var(--border2);border-radius:8px;padding:5px 12px;color:var(--text2);font-size:12px;font-family:inherit;cursor:pointer">&times; Mostrar todos</button></div>';
+  }
+  var rows = itensLista.map(function(item) {
     var itRes = item.itens.slice(0,2).map(function(i) { return (i.qty||1) + '\xD7 ' + (i.nome||''); }).join(', ')
       + (item.itens.length > 2 ? ' e ' + (item.itens.length - 2) + ' mais' : '');
     var cancelado = item.status === 'cancelado';
@@ -17027,6 +17041,7 @@ function renderRelatorioDia() {
     + '<div style="background:var(--bg4);border:1px solid var(--border2);border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between">'
     + '<span style="font-size:13px;color:var(--text2)">Total geral do per&iacute;odo (' + nTransacoes + ' transac&atilde;oes)</span>'
     + '<span style="font-size:20px;font-weight:700;color:var(--orange)">R$ ' + totalGeral.toFixed(2).replace('.',',') + '</span></div>'
+    + filtroBar
     + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">'
     + '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text2)">'
     + '<input type="checkbox" id="rdSelectAll" onchange="toggleSelecionarTodos(this)" style="width:16px;height:16px;accent-color:var(--orange)"> Selecionar todos</label>'
@@ -17035,6 +17050,18 @@ function renderRelatorioDia() {
     + '<th></th><th>Ref.</th><th>Cliente / Mesa</th><th>Itens</th>'
     + '<th>Pagamento</th><th>Total</th><th>NFCe</th><th>A&ccedil;&atilde;o</th>'
     + '</tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+}
+
+// Card de pagamento do Relatório do Dia: clicar filtra a lista; clicar de novo (ou "Mostrar todos") tira o filtro.
+function _rdCardAttr(key) {
+  var ativo = _rdFiltroPag === key;
+  return 'onclick="rdFiltrarPag(\'' + key + '\')" title="' + (ativo ? 'Clique para mostrar todos' : 'Clique para filtrar a lista') + '" style="cursor:pointer;user-select:none;background:var(--bg3);border-radius:10px;padding:12px 16px;'
+    + (ativo ? 'border:2px solid var(--orange);box-shadow:0 0 0 3px rgba(255,107,53,.15)' : 'border:1px solid var(--border)') + (_rdFiltroPag && !ativo ? ';opacity:.55' : '') + '"';
+}
+function rdFiltrarPag(key) {
+  _rdFiltroPag = (key && _rdFiltroPag !== key) ? key : null;
+  var all = document.getElementById('rdSelectAll'); if (all) all.checked = false;
+  renderRelatorioDia();
 }
 
 function toggleSelecionarTodos(cb) {
