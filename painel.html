@@ -231,6 +231,40 @@ textarea.fi{resize:vertical;min-height:60px}
 .btn-ghost:hover{border-color:var(--border2);color:var(--text)}
 .btn-danger{background:rgba(231,76,60,.15);color:#ff6b6b;border:1px solid rgba(231,76,60,.2)}
 .btn-sm{padding:5px 12px;font-size:11px}
+/* ── Etiquetas de validade ── */
+.etq-topo{margin-bottom:10px}
+.etq-pill{display:inline-block;font-size:12px;font-weight:600;padding:5px 12px;border-radius:20px}
+.etq-ok{background:rgba(52,211,153,.12);color:#34d399}
+.etq-off{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.etq-fala{display:flex;gap:14px;align-items:center}
+.etq-mic{flex:0 0 64px;width:64px;height:64px;border-radius:50%;border:none;background:var(--orange);color:#fff;font-size:26px;cursor:pointer;box-shadow:0 4px 14px rgba(255,107,53,.35);transition:transform .15s}
+.etq-mic:active{transform:scale(.94)}
+.etq-mic-on{background:#ef4444;animation:etqPulso 1.1s ease-in-out infinite}
+@keyframes etqPulso{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}50%{box-shadow:0 0 0 12px rgba(239,68,68,0)}}
+.etq-in{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:var(--text);font-size:14px;font-family:inherit}
+.etq-in:focus{outline:none;border-color:var(--orange)}
+.etq-dica{font-size:12px;color:var(--text2);margin-top:7px;line-height:1.45}
+.etq-lb{display:block;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 5px}
+.card-box>.etq-lb:first-child{margin-top:0}
+.etq-segs{display:flex;gap:6px;flex-wrap:wrap}
+.etq-seg{flex:1;min-width:96px;padding:9px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
+.etq-seg.on{border-color:var(--orange);background:rgba(255,107,53,.12);color:var(--text)}
+.etq-chips{display:flex;gap:6px;flex-wrap:wrap}
+.etq-chip{padding:6px 11px;border-radius:16px;border:1px solid var(--border);background:var(--bg2);color:var(--text2);font-size:12px;font-family:inherit;cursor:pointer}
+.etq-chip.on{background:#fbbf24;border-color:#fbbf24;color:#111;font-weight:700}
+.etq-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1rem}
+.etq-prev-box{display:flex;flex-direction:column;align-items:center}
+.etq-prev-wrap{overflow:hidden;border-radius:6px;background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.etq-prev-wrap iframe{border:none;background:#fff;transform-origin:0 0;display:block}
+.etq-tit{font-size:13px;font-weight:700;color:var(--text);margin-bottom:10px}
+.etq-prods{display:flex;gap:8px;flex-wrap:wrap}
+.etq-prod{display:inline-flex;align-items:center;gap:6px;padding:7px 8px 7px 12px;border-radius:9px;background:var(--bg2);border:1px solid var(--border);cursor:pointer;font-size:13px;color:var(--text)}
+.etq-prod:hover{border-color:var(--orange)}
+.etq-prod-s{font-size:11px;color:var(--text3)}
+.etq-prod-x{color:var(--text3);font-size:15px;padding:0 4px;line-height:1}
+.etq-prod-x:hover{color:#ef4444}
+.etq-bar-fila{position:fixed;left:16px;bottom:16px;z-index:950;display:flex;gap:12px;align-items:center;max-width:min(560px,calc(100vw - 110px));background:var(--bg3);border:1px solid var(--orange);border-radius:12px;padding:10px 14px;font-size:13px;color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+@media (max-width:768px){.etq-grid{grid-template-columns:minmax(0,1fr)}.etq-seg{min-width:0}.etq-fala{align-items:flex-start}.etq-mic{flex-basis:56px;width:56px;height:56px}}
 .robo-sec-hdr{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
 .robo-sec-hdr>span{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px}
 .robo-sec-toggle{background:none;border:none;color:var(--text3);font-size:11px;cursor:pointer;padding:2px 6px;border-radius:4px;pointer-events:none;font-family:inherit}
@@ -882,6 +916,7 @@ body.suporte-on #botAlertBanner{top:36px}
   <div class="sb-section">Gestão</div>
   <div class="nav-item" id="nav-caixa" onclick="showPanel('caixa',this)"><span class="nav-icon">💰</span> Fechamento de Caixa</div>
   <div class="nav-item" onclick="showPanel('cardapio',this)"><span class="nav-icon">🍕</span> Gestor de cardápio</div>
+  <div class="nav-item" id="nav-etiquetas" onclick="showPanel('etiquetas',this)"><span class="nav-icon">🏷️</span> Etiquetas</div>
   <div class="nav-item" onclick="showPanel('relatorios',this)"><span class="nav-icon">📊</span> Relatórios</div>
   <div class="nav-item" onclick="showPanel('clientes',this)"><span class="nav-icon">👥</span> Clientes</div>
   <div class="nav-item" id="nav-fiscal" onclick="showPanel('fiscal',this)"><span class="nav-icon">🧾</span> Fiscal</div>
@@ -1094,6 +1129,14 @@ body.suporte-on #botAlertBanner{top:36px}
       <div class="panel-inner">
         <div class="panel-head"><h2>Relatório de Clientes</h2></div>
         <div id="cliContent"></div>
+      </div>
+    </div>
+
+    <!-- ETIQUETAS DE VALIDADE -->
+    <div id="panel-etiquetas" style="display:none;height:100%;overflow:hidden">
+      <div class="panel-inner">
+        <div class="panel-head"><h2>🏷️ Etiquetas de validade</h2></div>
+        <div id="etqContent"></div>
       </div>
     </div>
 
@@ -3211,8 +3254,8 @@ function getDefaultCardapio() {
 }
 
 function showPanel(panel, navEl) {
-  const titulos={pedidos:'Meus Pedidos',salao:'🍽️ Salão',caixa:'💰 Fechamento de Caixa',cardapio:'Gestor de Cardápio',relatorios:'Relatórios',clientes:'Relatório de Clientes',fiscal:'Fiscal',config:'Configurações',robo:'🤖 Robô',whatsapp:'📱 Conexão WhatsApp'};
-  ['pedidos','salao','caixa','cardapio','relatorios','clientes','fiscal','config','robo','whatsapp'].forEach(p => {
+  const titulos={pedidos:'Meus Pedidos',salao:'🍽️ Salão',caixa:'💰 Fechamento de Caixa',cardapio:'Gestor de Cardápio',etiquetas:'🏷️ Etiquetas',relatorios:'Relatórios',clientes:'Relatório de Clientes',fiscal:'Fiscal',config:'Configurações',robo:'🤖 Robô',whatsapp:'📱 Conexão WhatsApp'};
+  ['pedidos','salao','caixa','cardapio','etiquetas','relatorios','clientes','fiscal','config','robo','whatsapp'].forEach(p => {
     document.getElementById('panel-'+p).style.display = p===panel ? 'flex' : 'none';
   });
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -3221,6 +3264,7 @@ function showPanel(panel, navEl) {
   if (LANG_EN && panel === 'whatsapp') document.getElementById('topbarTitle').textContent = '📱 WhatsApp Connection';   // só o screencast
   if (panel==='pedidos')    _pararTitleFlash();
   if (panel==='cardapio')   renderCardapioPainel();
+  if (panel==='etiquetas')  renderEtiquetas();
   if (panel==='config')     carregarConfig();
   if (panel==='relatorios') renderRelatorios();
   if (panel==='clientes')   renderRelatorioClientes();
@@ -6230,6 +6274,671 @@ ${taxaVal > 0 ? `<div class="row-val"><span>Taxa de entrega:</span><span>${taxaS
 <div class="rodape">${CARDAPIO_URL_DISPLAY}</div>
 
 </body></html>`;
+}
+
+// ═══════════════════ ETIQUETAS DE VALIDADE (Fred, 27/11/2026) ═══════════════════
+// Etiqueta adesiva térmica (60×40, 50×30 ou 50×50) no padrão do mercado: produto, VALIDADE em destaque,
+// manipulado em, conservação, responsável, peso/qtd e alergênicos. Cadastro por voz ou texto:
+// "cebola caramelizada, 5 dias, geladeira, 2 etiquetas" → produto, validade calculada, conservação, cópias.
+// Esta parte é PURA (sem Firebase/DOM) — testada em node.
+const ETQ = {
+  conservacoes: { refrigerado: 'Refrigerado', congelado: 'Congelado', ambiente: 'Ambiente' },
+  alergenicos: ['Glúten', 'Leite', 'Ovo', 'Soja', 'Amendoim', 'Castanhas', 'Peixe', 'Crustáceos'],
+  tamanhos: { '60x40': { w: 60, h: 40, k: 1 }, '50x30': { w: 50, h: 30, k: 0.76 }, '50x50': { w: 50, h: 50, k: 0.9 } },
+  copiasMax: 20,
+};
+
+// Palavra inteira com acento (o \b do JS não enxerga "ç", "ã"…)
+function _etqRx(src, flags) { return new RegExp('(?<![\\p{L}\\d])(?:' + src + ')(?![\\p{L}\\d])', 'u' + (flags || 'i')); }
+function _etqSemAcento(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+function _etqNorm(s) { return _etqSemAcento(s).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+const _ETQ_NUM = { um: 1, uma: 1, dois: 2, duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8,
+  nove: 9, dez: 10, onze: 11, doze: 12, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cem: 100, cento: 100 };
+
+function _etqPeso(n, u) {
+  const v = String(n).replace('.', ',');
+  const x = _etqSemAcento(u);
+  if (/^(kg|quilo|quilos|kilo|kilos)$/.test(x)) return v + ' kg';
+  if (/^(g|gr|grama|gramas)$/.test(x)) return v + ' g';
+  if (/^(ml|mililitro|mililitros)$/.test(x)) return v + ' ml';
+  if (/^(l|litro|litros)$/.test(x)) return v + ' L';
+  if (/^(un|unidade|unidades)$/.test(x)) return v + ' un';
+  if (/^(porcao|porcoes)$/.test(x)) return v + (v === '1' ? ' porção' : ' porções');
+  if (/^(fatia|fatias)$/.test(x)) return v + (v === '1' ? ' fatia' : ' fatias');
+  return v + ' ' + u;
+}
+function _etqCap(s) { s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+// Texto livre (voz ou digitado) → o que dá para tirar dele. Não decide nada que a frase não disse.
+function etqInterpretar(texto) {
+  let t = ' ' + String(texto || '').toLowerCase().replace(/[;:!?]/g, ',') + ' ';
+  t = t.replace(_etqRx(Object.keys(_ETQ_NUM).join('|'), 'gi'), (w) => String(_ETQ_NUM[w.toLowerCase()]));
+  t = t.replace(/(\d)\s*,\s*(\d)/g, '$1.$2');                         // "1,5 kg" (vírgula decimal)
+  t = t.replace(_etqRx('meio quilo', 'gi'), '0.5 kg').replace(_etqRx('meia d[uú]zia', 'gi'), '6 un');
+  const r = { texto: String(texto || ''), nome: '', copias: null, dias: null, horas: null, conservacao: null, peso: '', responsavel: '' };
+  const tira = (src, fn) => { t = t.replace(_etqRx(src, 'i'), (...m) => { fn(m); return ' , '; }); };
+  // cópias: "3 etiquetas", "2 cópias", "imprime 4"
+  tira('(\\d+)\\s*(?:etiquetas?|c[oó]pias?|vias?)', (m) => { r.copias = +m[1]; });
+  tira('(?:imprim[ae]|imprimir|faz|fa[cç]a|tira)\\s+(\\d+)(?!\\s*(?:dias?|horas?|h|semanas?|m[eê]s|meses|kg|g|gr|gramas?|ml|l|litros?|un|unidades?|fatias?|por[cç][aã]o|por[cç][oõ]es))', (m) => { r.copias = +m[1]; });
+  // validade
+  tira('(\\d+)\\s*(?:meses|m[eê]s)', (m) => { r.dias = +m[1] * 30; });
+  tira('(\\d+)\\s*semanas?', (m) => { r.dias = +m[1] * 7; });
+  tira('(\\d+)\\s*dias?', (m) => { r.dias = +m[1]; });
+  tira('(\\d+)\\s*(?:horas?|hrs?|h)', (m) => { r.horas = +m[1]; });
+  // conservação ("fora da geladeira" antes de "geladeira")
+  tira('(?:em |na |a |de )?(?:temperatura ambiente|ambiente|fora da geladeira|prateleira|estoque seco|seco)', () => { r.conservacao = 'ambiente'; });
+  tira('(?:no |na |de |em )?(?:freezer|congelad[oa]s?|congelador|freezada?)', () => { r.conservacao = 'congelado'; });
+  tira('(?:na |no |de |em )?(?:geladeira|refrigerad[oa]s?|resfriad[oa]s?|refrigerador|c[aâ]mara fria)', () => { r.conservacao = 'refrigerado'; });
+  // peso / quantidade
+  tira('(\\d+(?:\\.\\d+)?)\\s*(kg|quilos?|kilos?|gramas?|gr|g|ml|mililitros?|litros?|l|unidades?|un|por[cç][aã]o|por[cç][oõ]es|fatias?)', (m) => { r.peso = _etqPeso(m[1], m[2]); });
+  // responsável
+  tira('(?:feit[oa]|preparad[oa]|manipulad[oa]|respons[aá]vel|resp)\\s*(?:por|pela|pelo)?\\s+([\\p{L}]+)', (m) => { r.responsavel = _etqCap(m[1]); });
+  // o que sobrou é o nome do produto
+  let nome = t.replace(_etqRx('validade|val|vale|dura|durando|com|pra|para|por favor|etiquetas?|imprim[ae]|imprimir|fa[cç]a|faz|tira|uma|de validade|quero|queria|preciso|precisa|manda|mande|gera|gerar|me d[aáê]|coloca|bota|hoje|agora', 'gi'), ' , ');
+  nome = nome.split(',').map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s && !/^(de|do|da|na|no|em|e|a|o|os|as|\d+)$/.test(s))
+    .map((s) => s.replace(_etqRx('(?:de|do|da|na|no|em|e)$'), '').replace(/^(?:de|do|da|na|no|em|e)\s+/, '').trim()).filter(Boolean);
+  // sobra mais de um pedaço ("quero" + "cheddar cremoso"): o nome é o pedaço mais longo
+  r.nome = _etqCap(nome.slice().sort((a, b) => b.length - a.length)[0] || '');
+  return r;
+}
+
+// "bacon" casa "Bacon fatiado"; cada palavra dita é começo de uma palavra do nome (plural simples aceito).
+function _etqCasa(nome, dito) {
+  const ws = _etqNorm(nome).split(' ');
+  const ts = _etqNorm(dito).split(' ').filter((x) => x && !/^(de|do|da|e|com)$/.test(x));
+  return ts.length > 0 && ts.every((t) => { const s = t.replace(/s$/, ''); return ws.some((w) => w.startsWith(t) || (s.length >= 3 && w.startsWith(s))); });
+}
+// Acha o produto pelo nome dito: salvo primeiro (exato > começo > palavras), depois sugestões (sub-receitas/insumos).
+function etqAcharProduto(dito, salvos, sugestoes) {
+  const d = _etqNorm(dito);
+  if (!d) return null;
+  const busca = (lista) => {
+    const ex = lista.find((p) => _etqNorm(p.nome) === d);
+    if (ex) return ex;
+    const cs = lista.filter((p) => _etqCasa(p.nome, d)).sort((a, b) => a.nome.length - b.nome.length);
+    return cs[0] || null;
+  };
+  const s = busca(salvos || []);
+  if (s) return { tipo: 'salvo', produto: s };
+  const g = busca((sugestoes || []).map((n) => (typeof n === 'string' ? { nome: n } : n)));
+  return g ? { tipo: 'sugestao', produto: g } : null;
+}
+
+// Alergênicos sugeridos pelo nome (o operador confere — é sugestão, não garantia).
+const _ETQ_ALERG = [
+  ['Glúten', 'p[aã]o|p[aã]es|brioche|massa|bolo|farinha de trigo|trigo|empanad|pizza|lasanha|macarr|torta|biscoito|bolacha|croissant|esfirra|pastel|panqueca|crepe|cerveja|aveia|cevada|coxinha|strogonoff'],
+  ['Leite', 'queijo|mussarela|mu[cç]arela|cheddar|catupiry|requeij|creme de leite|leite|manteiga|nata|iogurte|gorgonzola|parmes|prato|provolone|strogonoff|milk ?shake|nutella|molho branco|chantilly|brigadeiro|doce de leite|ricota|burrata|b[uú]fala|cream cheese|lasanha|coxinha'],
+  ['Ovo', 'ovos?|maionese|bolo|massa fresca|empanad|panqueca|crepe|omelete|merengue|mousse|pudim|brioche'],
+  ['Soja', 'soja|shoyu|tofu|nutella|missô|misso'],
+  ['Amendoim', 'amendoim|pa[cç]oca'],
+  ['Castanhas', 'castanhas?|nozes|noz|am[eê]ndoas?|avel[aã]|nutella|pistache|macad[aâ]mia|caju'],
+  ['Peixe', 'peixe|atum|salm[aã]o|bacalhau|sardinha|til[aá]pia|anchova'],
+  ['Crustáceos', 'camar[aã]o|lagosta|caranguejo|siri'],
+];
+function etqSugerirAlergenicos(nome) {
+  const n = String(nome || '').toLowerCase();
+  return _ETQ_ALERG.filter(([, rx]) => new RegExp(rx, 'i').test(n)).map(([a]) => a);
+}
+
+// Validade: dias somam dias de calendário (data só); horas somam horas (mostra a hora).
+function etqCalcValidade(manipMs, dias, horas) {
+  if (horas != null && horas > 0) return { em: manipMs + horas * 3600e3, comHora: true };
+  if (dias != null && dias >= 0) return { em: manipMs + dias * 86400e3, comHora: false };
+  return null;
+}
+const _etqFmtData = (ms) => new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
+const _etqFmtHora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+function _etqHtmlEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// Uma etiqueta = { produto, conservacao, manipuladoEm, validadeEm, comHora, responsavel, peso, alergenicos }
+// HTML completo (uma página por cópia) no tamanho do rolo. Monocromático: preto chapado na faixa da validade.
+function etqHtml(etiquetas, opts) {
+  const tam = ETQ.tamanhos[(opts && opts.tamanho) || '60x40'] || ETQ.tamanhos['60x40'];
+  const k = tam.k, pt = (v) => (v * k).toFixed(2) + 'pt', mm = (v) => (v * k).toFixed(2) + 'mm';
+  const loja = _etqHtmlEsc(String((opts && opts.loja) || '').toUpperCase().slice(0, 18));
+  const alto = tam.h / tam.w > 0.8;   // 50×50: sobra altura
+  const pags = [];
+  (etiquetas || []).forEach((e) => {
+    const n = Math.max(1, Math.min(ETQ.copiasMax, parseInt(e.copias) || 1));
+    const nome = String(e.produto || '').toUpperCase();
+    const fNome = nome.length <= 12 ? 17 : nome.length <= 18 ? 14 : nome.length <= 26 ? 12 : 10;
+    const val = e.validadeEm ? _etqFmtData(e.validadeEm) + (e.comHora ? ' ' + _etqFmtHora(e.validadeEm) : '') : '—';
+    const manip = e.manipuladoEm ? _etqFmtData(e.manipuladoEm) + (e.comHora ? ' ' + _etqFmtHora(e.manipuladoEm) : '') : '—';
+    const al = (e.alergenicos || []).length ? 'CONTÉM: ' + e.alergenicos.map((a) => String(a).toUpperCase()).join(' · ') : '';
+    const html = '<div class="e">'
+      + '<div class="topo"><div><div class="lb">Produto</div><div class="nome" style="font-size:' + pt(fNome) + '">' + _etqHtmlEsc(nome) + '</div></div>'
+      + (loja ? '<div class="loja">' + loja + '</div>' : '') + '</div>'
+      + '<div class="val"><span class="lb">Validade</span><span class="d" style="font-size:' + pt(e.comHora ? 12.5 : 16) + '">' + _etqHtmlEsc(val) + '</span></div>'
+      + '<div class="g">'
+      + '<div><div class="lb">Manipulado em</div><div class="v">' + _etqHtmlEsc(manip) + '</div></div>'
+      + '<div><div class="lb">Conservação</div><div class="v">' + _etqHtmlEsc(ETQ.conservacoes[e.conservacao] || e.conservacao || '—') + '</div></div>'
+      + '<div><div class="lb">Responsável</div><div class="v">' + _etqHtmlEsc(e.responsavel || '—') + '</div></div>'
+      + '<div><div class="lb">Peso / Qtd</div><div class="v">' + _etqHtmlEsc(e.peso || '—') + '</div></div>'
+      + '</div>'
+      + (al ? '<div class="al">' + _etqHtmlEsc(al) + '</div>' : '')
+      + '</div>';
+    for (let i = 0; i < n; i++) pags.push(html);
+  });
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>'
+    + '@page{size:' + tam.w + 'mm ' + tam.h + 'mm;margin:0}'
+    + '*{margin:0;padding:0;box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + 'html,body{background:#fff;color:#000}'
+    + 'body{font-family:Arial,Helvetica,sans-serif}'
+    + '.e{width:' + tam.w + 'mm;height:' + tam.h + 'mm;padding:' + mm(2) + ' ' + mm(2.6) + ';overflow:hidden;display:flex;flex-direction:column;page-break-after:always;break-after:page}'
+    + '.e:last-child{page-break-after:auto;break-after:auto}.e>*{flex-shrink:0}'
+    + '.topo{display:flex;justify-content:space-between;align-items:flex-start;gap:' + mm(1.5) + '}'
+    + '.lb{font-size:' + pt(5.2) + ';font-weight:700;letter-spacing:.3pt;text-transform:uppercase;line-height:1.15}'
+    + '.nome{font-family:"Arial Narrow",Arial,sans-serif;font-weight:900;line-height:.98;margin:' + mm(0.3) + ' 0 ' + mm(1.1) + ';max-height:2em;overflow:hidden;word-break:break-word}'
+    + '.loja{font-size:' + pt(6.6) + ';font-weight:900;letter-spacing:.4pt;white-space:nowrap;border:' + mm(0.35) + ' solid #000;border-radius:' + mm(2) + ';padding:' + mm(0.3) + ' ' + mm(1.2) + '}'
+    + '.val{display:flex;align-items:center;gap:' + mm(1.5) + ';background:#000;color:#fff;border-radius:' + mm(0.8) + ';padding:' + mm(0.8) + ' ' + mm(1.8) + '}'
+    + '.val .lb{color:#fff}.val .d{margin-left:auto;font-weight:900;letter-spacing:.2pt;white-space:nowrap}'
+    + '.g{display:grid;grid-template-columns:1fr 1fr;column-gap:' + mm(2) + ';row-gap:' + mm(alto ? 2.2 : 1.1) + ';margin-top:' + mm(alto ? 2.4 : 1.4) + '}'
+    + '.g>div{border-left:' + mm(0.35) + ' solid #000;padding-left:' + mm(1) + '}'
+    + '.v{font-size:' + pt(8.6) + ';font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.al{margin-top:auto;font-size:' + pt(6) + ';font-weight:900;line-height:1.1}'
+    + '</style></head><body>' + pags.join('')
+    // Encaixe: com a fonte da máquina (Arial Narrow no Windows, Arial no resto) o nome pode quebrar em mais linhas;
+    // diminui o nome e depois os campos até tudo caber na etiqueta.
+    + '<script>(function(){var px=function(el){return parseFloat(getComputedStyle(el).fontSize)};'
+    + 'document.querySelectorAll(".e").forEach(function(e){var n=e.querySelector(".nome"),i=0,cabe=function(){return e.scrollHeight<=e.clientHeight+1};'
+    + 'while(!cabe()&&i++<40&&px(n)>11)n.style.fontSize=(px(n)-0.6)+"px";'
+    + 'var g=e.querySelector(".g");if(!cabe()&&g)g.style.rowGap="0";'
+    + 'i=0;while(!cabe()&&i++<12)e.querySelectorAll(".v,.d").forEach(function(v){v.style.fontSize=(px(v)-0.5)+"px"});'
+    + '});})();<\/script>'
+    + '</body></html>';
+}
+
+// ── Etiquetas: tela, Firestore e impressão ─────────────────────────────────────────────────────
+// Firestore (regra genérica de coleção do tenant = só equipe):
+//   etiquetaProdutos/{id}  { nome, conservacao, validades:{refrigerado|congelado|ambiente:{dias,horas}}, peso, alergenicos, usos, usadoEm }
+//   etiquetasFila/{id}     { produto, conservacao, manipuladoEm, validadeEm, comHora, responsavel, peso, alergenicos, copias,
+//                            status: pendente|imprimindo|impresso|erro, origem: celular|balcao, criadoEm, por, impressoEm, erro }
+//   config/etiquetas       { tamanho: '60x40'|'50x30'|'50x50', loja, estacao:{ vistoEm, silenciosa } }
+// Impressão: o computador marcado como "imprime as etiquetas" (localStorage, por aparelho) imprime na hora o que é
+// feito nele e o que chega dos celulares pela fila. Silenciosa quando o app do balcão tiver
+// gestaoJoeyPrint.imprimirEtiqueta (impressora própria de etiqueta); até lá, pelo diálogo de impressão.
+let _etqProdutos = [], _etqFila = [], _etqCfg = {}, _etqIniciado = false, _etqForm = null, _etqRec = null,
+  _etqBeatTimer = null, _etqEmAndamento = new Set(), _etqMsg = '';
+const _ETQ_LS_EST = 'gj_etq_estacao', _ETQ_LS_RESP = 'gj_etq_resp';
+function _etqLs(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+function _etqEhEstacao() { return _etqLs(_ETQ_LS_EST) === '1'; }
+function _etqSilenciosa() { return !!(window.gestaoJoeyPrint && typeof window.gestaoJoeyPrint.imprimirEtiqueta === 'function'); }
+function _etqTam() { return ETQ.tamanhos[_etqCfg.tamanho] ? _etqCfg.tamanho : '60x40'; }
+function _etqLoja() { return _etqCfg.loja != null ? _etqCfg.loja : String((config && config.nome) || '').replace(/^(hamburgueria|pizzaria|restaurante|lanchonete)\s+/i, ''); }
+function _etqMs(v) { return v == null ? null : (typeof v === 'number' ? v : (v.toMillis ? v.toMillis() : (v.seconds ? v.seconds * 1000 : Date.parse(v)))); }
+function _etqVisivel() { const p = document.getElementById('panel-etiquetas'); return !!(p && p.style.display !== 'none'); }
+
+function _etqFormNovo() {
+  return { produtoId: null, nome: '', conservacao: 'refrigerado', valor: '', unidade: 'dias', peso: '',
+    responsavel: _etqLs(_ETQ_LS_RESP) || '', alergenicos: [], copias: 1 };
+}
+
+// Nomes que o sistema já conhece: produtos salvos, sub-receitas e insumos das fichas técnicas.
+function _etqSugestoes() {
+  const vistos = new Set(), out = [];
+  const add = (n) => { const k = _etqNorm(n); if (n && k && !vistos.has(k)) { vistos.add(k); out.push(String(n).trim()); } };
+  _etqProdutos.forEach((p) => add(p.nome));
+  (recipes || []).filter((r) => /sub.?receita/i.test(r.categoria || r.category || '')).forEach((r) => add(r.name || r.nome));
+  (recipes || []).forEach((r) => (r.ingredients || []).forEach((i) => add(i && i.name)));
+  return out;
+}
+
+function etqIniciar() {
+  if (_etqIniciado || typeof db === 'undefined' || !slug) return;
+  _etqIniciado = true;
+  db.collection(`clientes/${slug}/etiquetaProdutos`).onSnapshot((snap) => {
+    _etqProdutos = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.usos || 0) - (a.usos || 0) || String(a.nome).localeCompare(String(b.nome)));
+    if (_etqVisivel()) renderEtiquetas();
+  }, (err) => console.warn('[etiquetas] produtos:', err));
+  db.doc(`clientes/${slug}/config/etiquetas`).onSnapshot((snap) => {
+    _etqCfg = snap.exists ? snap.data() : {};
+    if (_etqVisivel()) renderEtiquetas();
+  }, (err) => console.warn('[etiquetas] config:', err));
+  db.collection(`clientes/${slug}/etiquetasFila`).orderBy('criadoEm', 'desc').limit(30).onSnapshot((snap) => {
+    _etqFila = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    _etqProcessarFila();
+    if (_etqVisivel()) _etqRenderHistorico();
+  }, (err) => console.warn('[etiquetas] fila:', err));
+  if (_etqEhEstacao()) _etqBatimento(true);
+}
+
+// Estação: avisa a cada 5 min que está ligada (os celulares mostram "impressora do balcão ligada").
+function _etqBatimento(ligar) {
+  clearInterval(_etqBeatTimer); _etqBeatTimer = null;
+  if (!ligar) return;
+  const bate = () => db.doc(`clientes/${slug}/config/etiquetas`).set({ estacao: {
+    vistoEm: firebase.firestore.FieldValue.serverTimestamp(), silenciosa: _etqSilenciosa() } }, { merge: true })
+    .catch((e) => console.warn('[etiquetas] batimento:', e));
+  bate();
+  _etqBeatTimer = setInterval(bate, 5 * 60000);
+}
+
+// ── Texto/voz → formulário ──
+function etqAplicarTexto(texto) {
+  const r = etqInterpretar(texto);
+  const achado = etqAcharProduto(r.nome, _etqProdutos, _etqSugestoes());
+  const f = _etqFormNovo();
+  f.responsavel = r.responsavel || (_etqForm && _etqForm.responsavel) || f.responsavel;
+  f.copias = Math.max(1, Math.min(ETQ.copiasMax, r.copias || 1));
+  if (achado && achado.tipo === 'salvo') {
+    const p = achado.produto;
+    f.produtoId = p.id; f.nome = p.nome;
+    f.conservacao = r.conservacao || p.conservacao || 'refrigerado';
+    const v = (p.validades || {})[f.conservacao] || {};
+    if (r.dias != null || r.horas != null) { f.unidade = r.horas != null ? 'horas' : 'dias'; f.valor = String(r.horas != null ? r.horas : r.dias); }
+    else if (v.horas) { f.unidade = 'horas'; f.valor = String(v.horas); }
+    else if (v.dias != null) { f.unidade = 'dias'; f.valor = String(v.dias); }
+    f.peso = r.peso || p.peso || '';
+    f.alergenicos = Array.isArray(p.alergenicos) ? p.alergenicos.slice() : etqSugerirAlergenicos(p.nome);
+  } else {
+    f.nome = achado ? achado.produto.nome : r.nome;
+    f.conservacao = r.conservacao || 'refrigerado';
+    if (r.horas != null) { f.unidade = 'horas'; f.valor = String(r.horas); } else if (r.dias != null) f.valor = String(r.dias);
+    f.peso = r.peso;
+    f.alergenicos = etqSugerirAlergenicos(f.nome);
+  }
+  _etqForm = f;
+  const partes = [f.nome || '(sem produto)', f.valor ? f.valor + ' ' + f.unidade : null, ETQ.conservacoes[f.conservacao],
+    f.peso || null, f.copias > 1 ? f.copias + ' etiquetas' : null].filter(Boolean);
+  const falta = [!f.nome && 'o produto', !f.valor && 'a validade'].filter(Boolean);
+  _etqMsg = '🎧 Entendi: <b>' + _etqHtmlEsc(partes.join(' · ')) + '</b>'
+    + (achado && achado.tipo === 'salvo' ? ' <span style="color:var(--text3)">(produto salvo)</span>' : '')
+    + (falta.length ? '<br><span style="color:#fbbf24">Falta ' + falta.join(' e ') + '.</span>' : '');
+  renderEtiquetas();
+}
+
+function etqCarregarProduto(id) {
+  const p = _etqProdutos.find((x) => x.id === id); if (!p) return;
+  _etqAplicarProduto(p);
+  _etqMsg = '';
+  renderEtiquetas();
+}
+function _etqAplicarProduto(p) {
+  const f = _etqForm || _etqFormNovo();
+  f.produtoId = p.id; f.nome = p.nome; f.conservacao = p.conservacao || 'refrigerado';
+  const v = (p.validades || {})[f.conservacao] || {};
+  if (v.horas) { f.unidade = 'horas'; f.valor = String(v.horas); } else { f.unidade = 'dias'; f.valor = v.dias != null ? String(v.dias) : ''; }
+  f.peso = p.peso || ''; f.alergenicos = Array.isArray(p.alergenicos) ? p.alergenicos.slice() : [];
+  f.copias = 1;
+  _etqForm = f;
+}
+
+// Campos digitados: atualiza o estado e a prévia sem redesenhar a tela (não perde o foco).
+function etqCampo(campo, valor) {
+  const f = _etqForm || (_etqForm = _etqFormNovo());
+  if (campo === 'nome') {
+    f.nome = valor; f.produtoId = null;
+    const p = _etqProdutos.find((x) => _etqNorm(x.nome) === _etqNorm(valor));
+    if (p) { _etqAplicarProduto(p); renderEtiquetas(); return; }
+  } else if (campo === 'valor') f.valor = String(valor).replace(/[^\d]/g, '');
+  else f[campo] = valor;
+  _etqAtualizarPrevia();
+}
+function etqNomeSaiu() {   // ao sair do campo: produto novo ganha a sugestão de alergênicos
+  const f = _etqForm; if (!f || f.produtoId || !f.nome || f.alergenicos.length) return;
+  f.alergenicos = etqSugerirAlergenicos(f.nome);
+  if (f.alergenicos.length) renderEtiquetas();
+}
+function etqConservacao(c) {
+  const f = _etqForm || (_etqForm = _etqFormNovo());
+  f.conservacao = c;
+  const p = f.produtoId && _etqProdutos.find((x) => x.id === f.produtoId);
+  const v = p && (p.validades || {})[c];
+  if (v) { if (v.horas) { f.unidade = 'horas'; f.valor = String(v.horas); } else if (v.dias != null) { f.unidade = 'dias'; f.valor = String(v.dias); } }
+  renderEtiquetas();
+}
+function etqAlergenico(a) {
+  const f = _etqForm || (_etqForm = _etqFormNovo());
+  const i = f.alergenicos.indexOf(a);
+  if (i >= 0) f.alergenicos.splice(i, 1); else f.alergenicos.push(a);
+  renderEtiquetas();
+}
+function etqCopias(d) {
+  const f = _etqForm || (_etqForm = _etqFormNovo());
+  f.copias = Math.max(1, Math.min(ETQ.copiasMax, (parseInt(f.copias) || 1) + d));
+  renderEtiquetas();
+}
+function etqLimpar() { _etqForm = _etqFormNovo(); _etqMsg = ''; renderEtiquetas(); }
+
+function _etqDoForm(manip) {
+  const f = _etqForm || _etqFormNovo();
+  const n = parseInt(f.valor);
+  const v = etqCalcValidade(manip, f.unidade === 'dias' && n >= 0 ? n : null, f.unidade === 'horas' && n > 0 ? n : null);
+  return { produto: String(f.nome || '').trim(), conservacao: f.conservacao, manipuladoEm: manip,
+    validadeEm: v ? v.em : null, comHora: !!(v && v.comHora), responsavel: String(f.responsavel || '').trim(),
+    peso: String(f.peso || '').trim(), alergenicos: f.alergenicos.slice(), copias: Math.max(1, Math.min(ETQ.copiasMax, parseInt(f.copias) || 1)) };
+}
+
+// ── Voz ──
+function etqMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const campo = document.getElementById('etqFala');
+  if (_etqRec) { try { _etqRec.stop(); } catch (e) {} return; }
+  // O app do balcão (Electron) não tem o reconhecimento do Google: lá o ditado é o do Windows.
+  if (!SR || window.gestaoJoeyPrint) {
+    notify('Neste computador use o ditado do Windows: clique no campo e aperte Windows + H.', 'warning');
+    if (campo) campo.focus();
+    return;
+  }
+  const rec = new SR();
+  rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  let final = '';
+  rec.onresult = (e) => {
+    let txt = '';
+    for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+    if (campo) campo.value = txt;
+    if (e.results[e.results.length - 1].isFinal) final = txt;
+  };
+  rec.onerror = (e) => {
+    const m = { 'not-allowed': 'Libere o microfone para este site (cadeado na barra de endereço).', 'service-not-allowed': 'Libere o microfone para este site.',
+      'no-speech': 'Não ouvi nada — toque no microfone e fale.', network: 'O reconhecimento de voz precisa de internet.', 'audio-capture': 'Nenhum microfone encontrado.' }[e.error];
+    if (m) notify(m, 'warning');
+  };
+  rec.onend = () => {
+    _etqRec = null; _etqMicVisual(false);
+    const txt = (final || (campo && campo.value) || '').trim();
+    if (txt) etqAplicarTexto(txt);
+  };
+  try { rec.start(); _etqRec = rec; _etqMicVisual(true); } catch (e) { notify('Não consegui ligar o microfone: ' + (e && e.message), 'error'); }
+}
+function _etqMicVisual(on) {
+  const b = document.getElementById('etqMicBtn'); if (!b) return;
+  b.classList.toggle('etq-mic-on', !!on);
+  b.innerHTML = on ? '⏹' : '🎤';
+  const c = document.getElementById('etqFala'); if (c && on) c.placeholder = 'Ouvindo… fale o produto, a validade e onde guarda';
+}
+function etqInterpretarCampo() {
+  const c = document.getElementById('etqFala');
+  const t = (c && c.value || '').trim();
+  if (!t) { if (c) c.focus(); return; }
+  etqAplicarTexto(t);
+}
+
+// ── Imprimir ──
+async function etqImprimir() {
+  const f = _etqForm || _etqFormNovo();
+  const e = _etqDoForm(Date.now());
+  if (!e.produto) { notify('Diga ou escreva o produto.', 'warning'); return; }
+  if (!e.validadeEm) { notify('Falta a validade (quantos dias ou horas).', 'warning'); return; }
+  if (e.responsavel) _etqLs(_ETQ_LS_RESP, e.responsavel);
+  const btn = document.getElementById('etqBtnImprimir'); if (btn) btn.disabled = true;
+  try {
+    await _etqSalvarProduto(f, e);
+    const u = firebase.auth().currentUser;
+    const doc = { ...e, tamanho: _etqTam(), criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
+      por: (u && u.email) || null, origem: _etqEhEstacao() ? 'balcao' : 'celular' };
+    if (_etqEhEstacao()) {
+      const ref = db.collection(`clientes/${slug}/etiquetasFila`).doc();
+      _etqEmAndamento.add(ref.id);
+      try {
+        await _etqImprimirLocal([e]);
+        await ref.set({ ...doc, status: 'impresso', impressoEm: firebase.firestore.FieldValue.serverTimestamp() });
+        notify(e.copias + ' etiqueta' + (e.copias > 1 ? 's' : '') + ' de ' + e.produto + ' 🏷️');
+      } catch (err) {
+        await ref.set({ ...doc, status: 'erro', erro: String((err && err.message) || err) });
+        notify('A etiqueta não saiu: ' + ((err && err.message) || err), 'error');
+      }
+    } else {
+      await db.collection(`clientes/${slug}/etiquetasFila`).add({ ...doc, status: 'pendente' });
+      notify('Enviada para a impressora do balcão 🏷️');
+    }
+    const resp = f.responsavel;
+    _etqForm = _etqFormNovo(); _etqForm.responsavel = resp; _etqMsg = '';
+    renderEtiquetas();
+  } catch (err) {
+    console.error('[etiquetas] imprimir:', err);
+    notify('Erro ao gerar a etiqueta: ' + ((err && err.message) || err), 'error');
+  } finally { if (btn) btn.disabled = false; }
+}
+
+async function _etqSalvarProduto(f, e) {
+  const id = f.produtoId || ('p-' + _etqNorm(e.produto).replace(/ /g, '-').slice(0, 80));
+  const n = parseInt(f.valor);
+  const val = f.unidade === 'horas' ? { dias: null, horas: n } : { dias: n, horas: null };
+  await db.doc(`clientes/${slug}/etiquetaProdutos/${id}`).set({
+    nome: e.produto, conservacao: e.conservacao, validades: { [e.conservacao]: val }, peso: e.peso,
+    alergenicos: e.alergenicos, usos: firebase.firestore.FieldValue.increment(1),
+    usadoEm: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+}
+
+function etqExcluirProduto(id) {
+  const p = _etqProdutos.find((x) => x.id === id); if (!p) return;
+  if (!confirm('Tirar "' + p.nome + '" dos produtos salvos?')) return;
+  db.doc(`clientes/${slug}/etiquetaProdutos/${id}`).delete().catch((e) => notify('Não consegui apagar: ' + e.message, 'error'));
+}
+
+// Imprime NESTE aparelho: silenciosa no app do balcão com impressora de etiqueta; senão, diálogo de impressão.
+async function _etqImprimirLocal(etiquetas) {
+  const html = etqHtml(etiquetas, { tamanho: _etqTam(), loja: _etqLoja() });
+  if (_etqSilenciosa()) { await window.gestaoJoeyPrint.imprimirEtiqueta(html, { tamanho: _etqTam() }); return; }
+  await _etqDialogo(html);
+}
+function _etqDialogo(html) {
+  return new Promise((resolve, reject) => {
+    const old = document.getElementById('etqFrame'); if (old) old.remove();
+    const t = ETQ.tamanhos[_etqTam()];
+    const f = document.createElement('iframe');
+    f.id = 'etqFrame';
+    f.style.cssText = 'position:fixed;top:-9999px;left:-9999px;border:none;width:' + t.w + 'mm;height:' + t.h + 'mm';
+    document.body.appendChild(f);
+    f.onload = () => setTimeout(() => {
+      try { f.contentWindow.focus(); f.contentWindow.print(); resolve(); } catch (e) { reject(e); }
+    }, 200);
+    const d = f.contentDocument || f.contentWindow.document;
+    d.open(); d.write(html); d.close();
+  });
+}
+
+// ── Fila: o computador do balcão imprime o que vem dos celulares ──
+function _etqPendentes() {
+  const limite = Date.now() - 3 * 3600e3;   // pedido de mais de 3 h atrás não sai sozinho (aparece como "não impressa")
+  return _etqFila.filter((x) => x.status === 'pendente' && (_etqMs(x.criadoEm) || Date.now()) > limite && !_etqEmAndamento.has(x.id));
+}
+async function _etqProcessarFila() {
+  const bar = document.getElementById('etqBarFila');
+  if (!_etqEhEstacao()) { if (bar) bar.remove(); return; }
+  const pend = _etqPendentes();
+  if (_etqSilenciosa()) {
+    for (const x of pend) await _etqImprimirDaFila([x]);
+    return;
+  }
+  // Sem impressão silenciosa: um aviso com botão (o diálogo de impressão precisa de um clique).
+  if (!pend.length) { if (bar) bar.remove(); return; }
+  let b = bar;
+  if (!b) {
+    b = document.createElement('div'); b.id = 'etqBarFila'; b.className = 'etq-bar-fila';
+    document.body.appendChild(b);
+  }
+  const n = pend.reduce((s, x) => s + (x.copias || 1), 0);
+  b.innerHTML = '<span>🏷️ ' + n + ' etiqueta' + (n > 1 ? 's' : '') + ' do celular: <b>' + _etqHtmlEsc(pend.map((x) => x.produto).join(', ')) + '</b></span>'
+    + '<button class="btn btn-primary btn-sm" onclick="etqImprimirPendentes()">Imprimir</button>';
+}
+async function etqImprimirPendentes() {
+  const pend = _etqPendentes();
+  if (!pend.length) { _etqProcessarFila(); return; }
+  await _etqImprimirDaFila(pend);
+}
+// "Pega" cada pedido em transação (dois computadores marcados não imprimem o mesmo) e imprime num trabalho só.
+async function _etqImprimirDaFila(itens) {
+  const meus = [];
+  for (const x of itens) {
+    _etqEmAndamento.add(x.id);
+    const ref = db.doc(`clientes/${slug}/etiquetasFila/${x.id}`);
+    try {
+      const ok = await db.runTransaction(async (tx) => {
+        const s = await tx.get(ref);
+        if (!s.exists || s.data().status !== 'pendente') return false;
+        tx.update(ref, { status: 'imprimindo' });
+        return true;
+      });
+      if (ok) meus.push(x);
+    } catch (e) { console.warn('[etiquetas] fila:', e); }
+  }
+  if (!meus.length) return;
+  try {
+    await _etqImprimirLocal(meus);
+    await Promise.all(meus.map((x) => db.doc(`clientes/${slug}/etiquetasFila/${x.id}`).update({ status: 'impresso', impressoEm: firebase.firestore.FieldValue.serverTimestamp() })));
+  } catch (err) {
+    await Promise.all(meus.map((x) => db.doc(`clientes/${slug}/etiquetasFila/${x.id}`).update({ status: 'erro', erro: String((err && err.message) || err) }).catch(() => {})));
+    notify('Etiqueta do celular não saiu: ' + ((err && err.message) || err), 'error');
+  }
+}
+async function etqReimprimir(id) {
+  const x = _etqFila.find((y) => y.id === id); if (!x) return;
+  if (!_etqEhEstacao()) {
+    const { id: _i, status, impressoEm, erro, ...dados } = x;
+    await db.collection(`clientes/${slug}/etiquetasFila`).add({ ...dados, copias: 1, status: 'pendente', origem: 'celular',
+      criadoEm: firebase.firestore.FieldValue.serverTimestamp() });
+    notify('Reenviada para a impressora do balcão 🏷️');
+    return;
+  }
+  try { await _etqImprimirLocal([{ ...x, copias: 1 }]); notify('Reimpressa: ' + x.produto); }
+  catch (e) { notify('Não saiu: ' + ((e && e.message) || e), 'error'); }
+}
+
+// ── Configuração ──
+function etqEstacao(on) {
+  _etqLs(_ETQ_LS_EST, on ? '1' : null);
+  _etqBatimento(on);
+  if (on) _etqProcessarFila(); else { const b = document.getElementById('etqBarFila'); if (b) b.remove(); }
+  renderEtiquetas();
+}
+function etqCfg(campo, valor) {
+  db.doc(`clientes/${slug}/config/etiquetas`).set({ [campo]: valor }, { merge: true })
+    .catch((e) => notify('Não consegui salvar: ' + e.message, 'error'));
+}
+async function etqTeste() {
+  const agora = Date.now();
+  const e = { produto: 'Etiqueta de teste', conservacao: 'refrigerado', manipuladoEm: agora, validadeEm: agora + 3 * 86400e3,
+    responsavel: _etqLs(_ETQ_LS_RESP) || 'Equipe', peso: '500 g', alergenicos: ['Leite'], copias: 1 };
+  try { await _etqImprimirLocal([e]); } catch (err) { notify('Não saiu: ' + ((err && err.message) || err), 'error'); }
+}
+
+// ── Tela ──
+function _etqPreviaHtml() {
+  const e = _etqDoForm(Date.now());
+  if (!e.produto) e.produto = 'Produto';
+  e.copias = 1;
+  return etqHtml([e], { tamanho: _etqTam(), loja: _etqLoja() });
+}
+function _etqAtualizarPrevia() {
+  const fr = document.getElementById('etqPrevia');
+  if (fr) fr.srcdoc = _etqPreviaHtml();
+  const v = document.getElementById('etqVenc');
+  if (v) v.innerHTML = _etqTextoVenc();
+}
+function _etqTextoVenc() {
+  const e = _etqDoForm(Date.now());
+  if (!e.validadeEm) return '<span style="color:var(--text3)">vence em —</span>';
+  return 'vence <b>' + _etqFmtData(e.validadeEm) + (e.comHora ? ' ' + _etqFmtHora(e.validadeEm) : '') + '</b>';
+}
+function _etqStatusEstacao() {
+  if (_etqEhEstacao()) return '<span class="etq-pill etq-ok">🖨️ Este computador imprime as etiquetas' + (_etqSilenciosa() ? '' : ' · pelo diálogo de impressão') + '</span>';
+  const est = _etqCfg.estacao, visto = est && _etqMs(est.vistoEm);
+  if (visto && Date.now() - visto < 12 * 60000) return '<span class="etq-pill etq-ok">🟢 Impressora do balcão ligada</span>';
+  if (visto) return '<span class="etq-pill etq-off">⚪ Impressora do balcão sem sinal há ' + Math.round((Date.now() - visto) / 60000) + ' min</span>';
+  return '<span class="etq-pill etq-off">⚪ Nenhum computador imprime as etiquetas ainda</span>';
+}
+
+function renderEtiquetas() {
+  const el = document.getElementById('etqContent'); if (!el) return;
+  etqIniciar();
+  const f = _etqForm || (_etqForm = _etqFormNovo());
+  const esc = _etqHtmlEsc;
+  const t = ETQ.tamanhos[_etqTam()];
+  const pw = t.w * 96 / 25.4, ph = t.h * 96 / 25.4, esc2 = Math.min(1.55, (window.innerWidth < 700 ? Math.max(220, window.innerWidth - 90) : 340) / pw);
+  const sug = _etqSugestoes();
+  const temVoz = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && !window.gestaoJoeyPrint;
+  const segs = Object.keys(ETQ.conservacoes).map((c) => '<button class="etq-seg' + (f.conservacao === c ? ' on' : '') + '" onclick="etqConservacao(\'' + c + '\')">'
+    + ({ refrigerado: '❄️ ', congelado: '🧊 ', ambiente: '🌡️ ' }[c]) + ETQ.conservacoes[c] + '</button>').join('');
+  const alerg = ETQ.alergenicos.map((a) => '<button class="etq-chip' + (f.alergenicos.includes(a) ? ' on' : '') + '" onclick="etqAlergenico(\'' + a + '\')">' + a + '</button>').join('');
+  const resps = Array.from(new Set(_etqFila.map((x) => x.responsavel).filter(Boolean).concat(_etqLs(_ETQ_LS_RESP) || []))).slice(0, 12);
+  const prods = _etqProdutos.length
+    ? _etqProdutos.map((p) => {
+      const v = (p.validades || {})[p.conservacao] || {};
+      const tv = v.horas ? v.horas + ' h' : (v.dias != null ? v.dias + ' d' : '');
+      return '<span class="etq-prod" onclick="etqCarregarProduto(\'' + esc(p.id) + '\')"><b>' + esc(p.nome) + '</b>'
+        + '<span class="etq-prod-s">' + esc([tv, (ETQ.conservacoes[p.conservacao] || '').toLowerCase()].filter(Boolean).join(' · ')) + '</span>'
+        + '<span class="etq-prod-x" title="Tirar dos salvos" onclick="event.stopPropagation();etqExcluirProduto(\'' + esc(p.id) + '\')">×</span></span>';
+    }).join('')
+    : '<div style="font-size:12px;color:var(--text3)">Os produtos aparecem aqui depois da primeira etiqueta — da próxima vez é só tocar.</div>';
+
+  el.innerHTML =
+    '<div class="etq-topo">' + _etqStatusEstacao() + '</div>'
+    // fala
+    + '<div class="card-box etq-fala">'
+    + '<button id="etqMicBtn" class="etq-mic" onclick="etqMic()" title="' + (temVoz ? 'Falar' : 'No computador: Windows + H') + '">🎤</button>'
+    + '<div style="flex:1;min-width:0">'
+    + '<div style="display:flex;gap:8px"><input id="etqFala" class="etq-in" style="flex:1" placeholder="Ex.: cebola caramelizada, 5 dias, geladeira" '
+    + 'onkeydown="if(event.key===\'Enter\'){event.preventDefault();etqInterpretarCampo()}">'
+    + '<button class="btn btn-ghost" onclick="etqInterpretarCampo()">OK</button></div>'
+    + '<div class="etq-dica">' + (_etqMsg || (temVoz
+      ? 'Toque no 🎤 e fale: <i>produto, validade e onde guarda</i>. Dá para dizer também o peso, quem fez e quantas etiquetas.'
+      : 'Escreva ou dite (<b>Windows + H</b>): <i>produto, validade e onde guarda</i> — ex.: “bacon fatiado, 3 dias, geladeira, 2 etiquetas”.')) + '</div>'
+    + '</div></div>'
+    // formulário + prévia
+    + '<div class="etq-grid">'
+    + '<div class="card-box" style="margin:0">'
+    + '<label class="etq-lb">Produto</label>'
+    + '<input class="etq-in" list="etqSug" value="' + esc(f.nome) + '" placeholder="Nome do produto" oninput="etqCampo(\'nome\',this.value)" onblur="etqNomeSaiu()">'
+    + '<datalist id="etqSug">' + sug.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>'
+    + '<label class="etq-lb">Conservação</label><div class="etq-segs">' + segs + '</div>'
+    + '<label class="etq-lb">Validade</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+    + '<input class="etq-in" style="width:80px" inputmode="numeric" value="' + esc(f.valor) + '" placeholder="3" oninput="etqCampo(\'valor\',this.value)">'
+    + '<select class="etq-in" style="width:auto" onchange="etqCampo(\'unidade\',this.value)"><option value="dias"' + (f.unidade === 'dias' ? ' selected' : '') + '>dias</option><option value="horas"' + (f.unidade === 'horas' ? ' selected' : '') + '>horas</option></select>'
+    + '<span id="etqVenc" style="font-size:13px;color:var(--text2)">' + _etqTextoVenc() + '</span></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+    + '<div><label class="etq-lb">Peso / Qtd</label><input class="etq-in" value="' + esc(f.peso) + '" placeholder="500 g" oninput="etqCampo(\'peso\',this.value)"></div>'
+    + '<div><label class="etq-lb">Responsável</label><input class="etq-in" list="etqResps" value="' + esc(f.responsavel) + '" placeholder="Quem fez" oninput="etqCampo(\'responsavel\',this.value)">'
+    + '<datalist id="etqResps">' + resps.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist></div></div>'
+    + '<label class="etq-lb">Alergênicos <span style="font-weight:400;color:var(--text3)">(sugestão pelo nome — confira)</span></label><div class="etq-chips">' + alerg + '</div>'
+    + '</div>'
+    + '<div class="card-box etq-prev-box" style="margin:0">'
+    + '<div class="etq-prev-wrap" style="width:' + Math.round(pw * esc2) + 'px;height:' + Math.round(ph * esc2) + 'px">'
+    + '<iframe id="etqPrevia" title="Prévia da etiqueta" style="width:' + Math.round(pw) + 'px;height:' + Math.round(ph) + 'px;transform:scale(' + esc2.toFixed(3) + ')"></iframe></div>'
+    + '<div style="font-size:11px;color:var(--text3);margin:6px 0 12px">Etiqueta ' + _etqTam().replace('x', '×') + ' mm</div>'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="font-size:13px;color:var(--text2)">Etiquetas</span>'
+    + '<button class="btn btn-ghost btn-sm" onclick="etqCopias(-1)">−</button><b style="min-width:22px;text-align:center">' + f.copias + '</b>'
+    + '<button class="btn btn-ghost btn-sm" onclick="etqCopias(1)">+</button></div>'
+    + '<button id="etqBtnImprimir" class="btn btn-primary" style="width:100%;padding:12px;font-size:15px" onclick="etqImprimir()">🖨️ Imprimir ' + (f.copias > 1 ? f.copias + ' etiquetas' : 'etiqueta') + '</button>'
+    + '<div style="font-size:11px;color:var(--text3);margin-top:6px;text-align:center">' + (_etqEhEstacao() ? 'Sai neste computador' : 'Sai na impressora do balcão') + '</div>'
+    + '<button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="etqLimpar()">Limpar</button>'
+    + '</div></div>'
+    // produtos salvos
+    + '<div class="card-box" style="margin-top:1rem"><div class="etq-tit">Produtos salvos</div><div class="etq-prods">' + prods + '</div></div>'
+    // histórico
+    + '<div class="card-box"><div class="etq-tit">Últimas etiquetas</div><div id="etqHist"></div></div>'
+    // configuração
+    + '<div class="card-box"><div class="etq-tit">Impressora de etiquetas</div>'
+    + '<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:10px"><input type="checkbox" ' + (_etqEhEstacao() ? 'checked' : '')
+    + ' onchange="etqEstacao(this.checked)" style="width:16px;height:16px;accent-color:var(--orange);flex:0 0 auto"> <span>Este computador imprime as etiquetas<span style="display:block;font-size:11px;color:var(--text3)">Marque só no computador do balcão, onde a impressora está ligada.</span></span></label>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'
+    + '<div><label class="etq-lb">Tamanho do rolo</label><select class="etq-in" style="width:auto" onchange="etqCfg(\'tamanho\',this.value)">'
+    + Object.keys(ETQ.tamanhos).map((k) => '<option value="' + k + '"' + (k === _etqTam() ? ' selected' : '') + '>' + k.replace('x', ' × ') + ' mm</option>').join('') + '</select></div>'
+    + '<div><label class="etq-lb">Nome na etiqueta</label><input class="etq-in" style="width:160px" value="' + esc(_etqLoja()) + '" onchange="etqCfg(\'loja\',this.value.trim())"></div>'
+    + '<button class="btn btn-ghost" onclick="etqTeste()">Imprimir teste</button></div></div>';
+  _etqAtualizarPrevia();
+  _etqRenderHistorico();
+}
+
+function _etqRenderHistorico() {
+  const el = document.getElementById('etqHist'); if (!el) return;
+  if (!_etqFila.length) { el.innerHTML = '<div style="font-size:12px;color:var(--text3)">Nenhuma etiqueta ainda.</div>'; return; }
+  const st = { pendente: ['⏳', 'na fila'], imprimindo: ['🖨️', 'imprimindo'], impresso: ['✅', 'impressa'], erro: ['⚠️', 'não saiu'] };
+  const velho = Date.now() - 3 * 3600e3;
+  el.innerHTML = '<div style="overflow-x:auto"><table class="rd-table"><thead><tr><th>Hora</th><th>Produto</th><th>Validade</th><th>Resp.</th><th></th><th></th></tr></thead><tbody>'
+    + _etqFila.map((x) => {
+      const c = _etqMs(x.criadoEm);
+      let s = st[x.status] || ['', x.status];
+      if (x.status === 'pendente' && c && c < velho) s = ['⚠️', 'não impressa'];
+      return '<tr><td style="white-space:nowrap;color:var(--text2)">' + (c ? _etqFmtHora(c) : '') + '</td>'
+        + '<td><b>' + _etqHtmlEsc(x.produto) + '</b>' + (x.copias > 1 ? ' <span style="color:var(--text3)">×' + x.copias + '</span>' : '') + '</td>'
+        + '<td style="white-space:nowrap">' + (x.validadeEm ? _etqFmtData(x.validadeEm) : '—') + '</td>'
+        + '<td>' + _etqHtmlEsc(x.responsavel || '—') + '</td>'
+        + '<td style="white-space:nowrap" title="' + _etqHtmlEsc(x.erro || '') + '">' + s[0] + ' ' + s[1] + '</td>'
+        + '<td><button class="btn btn-ghost btn-sm" onclick="etqReimprimir(\'' + x.id + '\')">Reimprimir</button></td></tr>';
+    }).join('') + '</tbody></table></div>';
 }
 
 // ── IMPRESSÃO — caminho único: aplicativo Gestão Joey ───────────────────────
@@ -13191,6 +13900,7 @@ function iniciarListenersFirestore() {
     if (document.getElementById('panel-config').style.display !== 'none') renderDestaqueOpts();
     if (document.getElementById('panel-fiscal').style.display !== 'none' && fiscalAba === 'categorias') renderFiscalCategorias();
   }, err => console.warn('[sistema-joey] recipes:', err));
+  etqIniciar();   // etiquetas de validade: produtos, fila e (no computador do balcão) impressão do que vem do celular
 
   // Adicionais do Sistema Joey
   db.collection(`clientes/${slug}/adicionais`).onSnapshot(snap => {
@@ -15149,6 +15859,18 @@ async function askJoeyIA() {
   const btn = document.getElementById('jiaBtn');
   const pergunta = ((ta && ta.value) || '').trim();
   if (!pergunta) { if (ta) ta.focus(); return; }
+  // "etiqueta de bacon, 3 dias, geladeira" → abre Etiquetas já preenchido (não vai à IA)
+  if (/^\s*(?:imprim\w*\s+(?:\d+\s+)?|faz\w*\s+(?:\d+\s+)?|gera\w*\s+(?:\d+\s+)?)?etiquetas?\b/i.test(pergunta)) {
+    _jiaBolha('user', pergunta);
+    const resto = pergunta.replace(/^\s*(?:imprim\w*|faz\w*|gera\w*)?\s*/i, '').replace(/^(\d+\s+)?etiquetas?\s*(?:de|do|da|pra|para)?\s*/i, (m, n) => (n ? n + 'etiquetas ' : ''));
+    showPanel('etiquetas', document.getElementById('nav-etiquetas'));
+    if (resto.trim()) etqAplicarTexto(resto);
+    const resp = '🏷️ Abri as Etiquetas' + (resto.trim() ? ' já preenchida — confira e toque em Imprimir.' : '.');
+    _jiaBolha('joey', resp);
+    _jiaHist.push({ role: 'user', content: pergunta }); _jiaHist.push({ role: 'assistant', content: resp });
+    if (ta) { ta.value = ''; _jiaAutoSize(ta); }
+    return;
+  }
   // "sim" para "quer que eu ligue estes?" (pergunta feita pelo "chegou X")
   if (_jiaPendente && /^(sim|pode|pode sim|isso|ok|liga|ligar|manda|bora|claro)\b/.test(_insNorm(pergunta))) {
     _jiaBolha('user', pergunta);
