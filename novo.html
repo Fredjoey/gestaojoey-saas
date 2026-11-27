@@ -1776,6 +1776,62 @@ function updateCartBtn() {
   if (badge) { badge.textContent = total; badge.classList.toggle('show', total > 0); }
   // marca o botão do nav como ativo quando há itens no carrinho
   if (total > 0) document.getElementById('bnavCarrinho')?.classList.add('has-items');
+  _talherVerificar();
+}
+
+// ── Talher descartável (Fred, 27/11/2026) ─────────────────────────────────────────────────────
+// Entrou item da categoria "Refeição" na sacola → pergunta UMA vez se quer talher descartável.
+// A resposta vale para o pedido todo (quantidade = nº de refeições) e vai na comanda (pedido.obs + pedido.talher).
+// Sem refeição na sacola, a resposta é esquecida (se voltar a pôr, pergunta de novo).
+let _talherResp = null;   // null = não perguntado · 'sim' · 'nao'
+function _ehRefeicao(id) {
+  const p = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find(x => String(x.id) === String(id));
+  return !!(p && /^refei/.test(String(p.categoria || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
+}
+function _qtdRefeicoes(lista) { return (lista || cart).reduce((s, i) => s + (_ehRefeicao(i.id) ? (i.qty || 1) : 0), 0); }
+function _talherVerificar() {
+  if (_qtdRefeicoes() === 0) { _talherResp = null; return; }
+  const ov = document.getElementById('talherOverlay');
+  if (_talherResp !== null || (ov && ov.classList.contains('show'))) return;
+  _talherAbrir();
+}
+function _talherAbrir() {
+  let ov = document.getElementById('talherOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'overlay'; ov.id = 'talherOverlay';
+    ov.style.cssText = 'z-index:1000;align-items:center;padding:0 1rem';
+    ov.innerHTML = '<div class="sheet" style="border-radius:20px;max-width:420px;text-align:center;animation:scaleIn .2s ease">'
+      + '<div style="font-size:3rem;line-height:1;margin:.25rem 0 .75rem">🍴</div>'
+      + '<div class="sheet-title" style="margin-bottom:.4rem">Precisa de talher descartável?</div>'
+      + '<p style="color:var(--text2);font-size:14px;margin:0 0 1.25rem">Mandamos garfo e faca junto com a sua refeição.</p>'
+      + '<button class="btn-main" onclick="_talherResponder(\'sim\')">Sim, mandar talher</button>'
+      + '<button class="btn-secondary" onclick="_talherResponder(\'nao\')">Não precisa</button></div>';
+    document.body.appendChild(ov);
+  }
+  ov.classList.add('show');
+}
+function _talherResponder(r) {
+  _talherResp = r;
+  const ov = document.getElementById('talherOverlay'); if (ov) ov.classList.remove('show');
+  const cs = document.getElementById('cartContent');
+  if (cs && typeof checkoutStep !== 'undefined' && checkoutStep === 1 && document.getElementById('cartOverlay')?.classList.contains('show')) renderCartContent();
+}
+// Linha da sacola (etapa 1) para conferir/trocar a resposta.
+function _talherLinhaSacola() {
+  const n = _qtdRefeicoes(); if (!n) return '';
+  const txt = _talherResp === 'sim' ? 'Sim, mandar talher' : _talherResp === 'nao' ? 'Não precisa' : 'Não respondido';
+  return '<div onclick="_talherAbrir()" style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin:10px 0;border:1px solid var(--border, #333);border-radius:12px;cursor:pointer">'
+    + '<span style="font-size:1.3rem">🍴</span><div style="flex:1;font-size:14px"><b>Talher descartável</b><div style="font-size:12px;color:var(--text2)">' + txt + '</div></div>'
+    + '<span style="font-size:12px;color:var(--orange);font-weight:600">trocar</span></div>';
+}
+// Campos que vão no pedido (só quando há refeição e o cliente respondeu).
+function _talherCampos(itens) {
+  const n = _qtdRefeicoes(itens);
+  if (!n || _talherResp === null) return {};
+  return _talherResp === 'sim'
+    ? { talher: true, talherQtd: n, obs: 'TALHER DESCARTÁVEL: SIM (' + n + ')' }
+    : { talher: false, obs: 'TALHER DESCARTÁVEL: NÃO' };
 }
 
 // ── PREÇO CANÔNICO DO ITEM (mesma fórmula do painel/garçom/NFC-e) ────────────
@@ -1863,6 +1919,7 @@ function renderStepCart(el) {
     <div class="step-label">Etapa 1 de 3 — Revisar pedido</div>
     <div class="sheet-title">Seu Carrinho 🛒</div>
     ${itens}
+    ${_talherLinhaSacola()}
     <div class="cart-total">
       <span>Total</span>
       <span>R$ ${cartTotal().toFixed(2).replace('.',',')}</span>
@@ -2576,6 +2633,7 @@ function finalizarPedido() {
           // buraco como se fosse outra coisa. NÃO confundir com `entrega` (delivery/
           // retirada/local), que é o TIPO DE VENDA e sempre esteve correto.
           origem: 'cardapio',
+          ..._talherCampos(_itensPedido),
           ...(() => { const pv = sessionStorage.getItem('mesaAtiva') ? null : _previsaoParaGravar(tipoEntrega, Date.now()); return pv ? { previsao: pv } : {}; })(),
           ...(sessionStorage.getItem('mesaAtiva') ? { mesa: sessionStorage.getItem('mesaAtiva') } : {}),
           // GPS do cliente (opcional) — campos próprios, separados dos geo* da geocodificação.
