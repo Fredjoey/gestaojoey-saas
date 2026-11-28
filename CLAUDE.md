@@ -88,12 +88,14 @@ Página de teste do cardápio "rede social" (um prato por tela, abertura com o g
 - Para virar o cardápio principal: trocar o rewrite `/` (e o `**` do gestaojoey-painel) para o
   `novo.html`, ou pôr os dois `<link>/<script>` direto no `cardapio.html`.
 
-## Instagram automático — aba "📸 Instagram" (Fase 1, 28/11/2026) — branch `feat/instagram-auto`, ⚠️ NÃO PUBLICADA
+## Instagram automático — aba "📸 Instagram" (Fase 1, 28/11/2026) — 🟢 PUBLICADA em 28/11/2026 00:25 (`3d7ce98`, 4 sites)
 
 Só o slug `joey` com `config/features.instagramAuto === true` (ligada em 28/11). Backend:
 `gestaojoey-admin/functions/instagram.js` (CLAUDE.md de lá: functions, regras, trava dupla, segredos). Ponte do
-Drive: `C:\JoeyAuto\instagram_ponte.py`. O deploy foi preparado mas não rodado (`firebase deploy` está no `deny` do
-settings global): `C:\Users\PC\wt\deploy-instagram\publicar.ps1` publica functions, regras e os **4** sites.
+Drive: `C:\JoeyAuto\instagram_ponte.py`. Publicado pelo Fred com `C:\Users\PC\wt\deploy-instagram\publicar.ps1` (functions,
+regras e os **4** sites; `firebase deploy` está no `deny` do settings global), a partir de um export LF do `3d7ce98`. A
+base é o que estava NO AR (`5c7d642` + talher), NÃO a master. Conferido por sha256 nos 7 domínios; testes pós-deploy 10/10.
+**Rollback**: Console → Hosting → Reverter nos 4 sites (a versão anterior do `painel.html` tem sha256 `65fab6d1…`).
 
 - Tudo em dois blocos do `painel.html`: `<style id="instagram-auto">` (classes `ig-*`, tema #0f0f0f/#141414/#E87722,
   `@media (max-width:768px)` próprio) e `<script id="instagram-auto-js">`. Item do menu `#nav-instagram` (escondido) com
