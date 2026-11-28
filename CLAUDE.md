@@ -88,6 +88,31 @@ Página de teste do cardápio "rede social" (um prato por tela, abertura com o g
 - Para virar o cardápio principal: trocar o rewrite `/` (e o `**` do gestaojoey-painel) para o
   `novo.html`, ou pôr os dois `<link>/<script>` direto no `cardapio.html`.
 
+## Instagram automático — aba "📸 Instagram" (Fase 1, 28/11/2026) — branch `feat/instagram-auto`, ⚠️ NÃO PUBLICADA
+
+Só o slug `joey` com `config/features.instagramAuto === true` (ligada em 28/11). Backend:
+`gestaojoey-admin/functions/instagram.js` (CLAUDE.md de lá: functions, regras, trava dupla, segredos). Ponte do
+Drive: `C:\JoeyAuto\instagram_ponte.py`. O deploy foi preparado mas não rodado (`firebase deploy` está no `deny` do
+settings global): `C:\Users\PC\wt\deploy-instagram\publicar.ps1` publica functions, regras e os **4** sites.
+
+- Tudo em dois blocos do `painel.html`: `<style id="instagram-auto">` (classes `ig-*`, tema #0f0f0f/#141414/#E87722,
+  `@media (max-width:768px)` próprio) e `<script id="instagram-auto-js">`. Item do menu `#nav-instagram` (escondido) com
+  contador `#navBadgeIg`; painel `#panel-instagram` (montado por `_igRender`). Fora dos blocos só: o item do menu,
+  o `'instagram'` na lista do `showPanel` e UMA linha no listener de `config/features` (`_igAplicarGate()`).
+- `painel.html#instagram` abre direto na aba — é o link do WhatsApp de aprovação.
+- **Fila** (prévia do vídeo, legenda e horário editáveis, Aprovar / Recusar com motivo / Voltar para a fila /
+  Tentar de novo), **Publicados** (link e alcance, visualizações, curtidas, comentários, salvamentos,
+  compartilhamentos), **Interações** (respondidas/encaminhadas/sugestões, resposta manual pela callable
+  `instagramResponderManual`). Topo: "Pausar tudo", modo das respostas, "Publicar de verdade" (só liga depois de
+  confirmar NA TELA; desligar é na hora).
+- Aprovar grava `status:'aprovado'` JUNTO com `aprovado:true` — a regra do Firestore recusa qualquer outra
+  combinação. Rascunho de legenda/horário fica em `_igRasc` e o redesenho espera o foco sair do campo.
+- Horário sempre em Brasília (`_igParaLocal`/`_igDeLocal`, −03:00 fixo; `_igDeLocal` só aceita `AAAA-MM-DDTHH:MM`).
+- Teste: `test/instagram-aba.test.js` (31 verificações, entra no `npm test`).
+- Base do worktree = o que está NO AR (`5c7d642` + os 2 commits do talher), não a master nem a `feat/99food`.
+- Achado lateral (não mexido): `testes/**` não está no `ignore` do hosting — `/testes/*.js` é público nos sites,
+  inclusive o `comparativo-mes.js` com faturamento real.
+
 ## iPhone (até 768px) — no ar desde 09/11/2026
 
 Tudo em dois blocos no `painel.html` e no `gestao-joey.html`: `<style id="mobile-iphone">` (só

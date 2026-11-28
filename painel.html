@@ -819,6 +819,70 @@ body.suporte-on #botAlertBanner{top:36px}
   select { -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23aaa' stroke-width='2'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 12px center !important; padding-right: 30px !important; }
 }
 </style>
+<style id="instagram-auto">
+/* ── Instagram automático (Fase 1, só joey + config/features.instagramAuto) — tudo prefixado com ig- ── */
+#panel-instagram{--ig-bg:#0f0f0f;--ig-card:#141414;--ig-acc:#E87722;--ig-borda:rgba(255,255,255,.08);background:var(--ig-bg)}
+#panel-instagram .panel-inner{background:var(--ig-bg)}
+.ig-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.ig-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--ig-borda);background:var(--ig-card);color:var(--text2)}
+.ig-chip.teste{color:#fbbf24;border-color:rgba(251,191,36,.35)}
+.ig-chip.real{color:#34d399;border-color:rgba(52,211,153,.35)}
+.ig-chip.pausa{color:#f87171;border-color:rgba(248,113,113,.45)}
+.ig-ctrl{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.ig-ctrl-item{display:flex;align-items:center;gap:10px;background:var(--ig-card);border:1px solid var(--ig-borda);border-radius:10px;padding:9px 12px;font-size:13px;color:var(--text)}
+.ig-ctrl-item select{background:var(--ig-bg);color:var(--text);border:1px solid var(--ig-borda);border-radius:7px;padding:5px 8px;font-family:inherit;font-size:13px}
+.ig-aviso{background:rgba(232,119,34,.1);border:1px solid rgba(232,119,34,.45);color:var(--text);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:12px}
+.ig-aviso b{color:var(--ig-acc)}
+.ig-confirma{background:var(--ig-card);border:1px solid var(--ig-acc);border-radius:10px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.5}
+.ig-abas{display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--ig-borda);overflow-x:auto}
+.ig-aba{background:none;border:none;border-bottom:2px solid transparent;color:var(--text2);font-family:inherit;font-size:14px;font-weight:600;padding:9px 12px;cursor:pointer;white-space:nowrap}
+.ig-aba.on{color:var(--text);border-bottom-color:var(--ig-acc)}
+.ig-aba .ig-n{display:inline-block;min-width:18px;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--ig-acc);color:#fff;font-size:11px}
+.ig-card{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;background:var(--ig-card);border:1px solid var(--ig-borda);border-radius:12px;padding:12px;margin-bottom:12px}
+.ig-midia{display:flex;flex-direction:column;gap:6px}
+.ig-midia video,.ig-midia img{width:100%;max-height:340px;object-fit:contain;background:#000;border-radius:8px}
+.ig-midia .ig-mais{font-size:11px;color:var(--text2);text-align:center}
+.ig-linha{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.ig-tipo{font-size:11px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--ig-acc)}
+.ig-st{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--text2)}
+.ig-st.aguardando_ok{background:rgba(251,191,36,.14);color:#fbbf24}
+.ig-st.aprovado{background:rgba(96,165,250,.14);color:#60a5fa}
+.ig-st.processando{background:rgba(167,139,250,.14);color:#a78bfa}
+.ig-st.pronto_teste{background:rgba(52,211,153,.12);color:#34d399}
+.ig-st.publicado{background:rgba(52,211,153,.16);color:#34d399}
+.ig-st.erro{background:rgba(239,68,68,.16);color:#f87171}
+.ig-st.recusado{background:rgba(255,255,255,.06);color:var(--text3)}
+.ig-id{font-size:11px;color:var(--text3);word-break:break-all}
+.ig-lb{display:block;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin:8px 0 4px}
+.ig-ta,.ig-in{width:100%;background:var(--ig-bg);border:1px solid var(--ig-borda);border-radius:8px;color:var(--text);font-family:inherit;font-size:13px;padding:8px 10px}
+.ig-ta{min-height:96px;resize:vertical;line-height:1.45}
+.ig-ta:focus,.ig-in:focus{outline:none;border-color:var(--ig-acc)}
+.ig-cont{font-size:11px;color:var(--text3);text-align:right;margin-top:2px}
+.ig-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ig-btn{border:1px solid var(--ig-borda);background:var(--ig-bg);color:var(--text);border-radius:8px;padding:8px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ig-btn:disabled{opacity:.5;cursor:default}
+.ig-btn.ok{background:var(--ig-acc);border-color:var(--ig-acc);color:#fff}
+.ig-btn.nao{color:#f87171;border-color:rgba(248,113,113,.4)}
+.ig-nota{font-size:12px;color:var(--text2);margin-top:8px;line-height:1.45}
+.ig-nota.erro{color:#f87171}
+.ig-metr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.ig-metr div{background:var(--ig-bg);border:1px solid var(--ig-borda);border-radius:8px;padding:8px;text-align:center}
+.ig-metr b{display:block;font-size:17px;color:var(--text)}
+.ig-metr span{font-size:11px;color:var(--text2)}
+.ig-int{background:var(--ig-card);border:1px solid var(--ig-borda);border-radius:12px;padding:12px;margin-bottom:10px}
+.ig-int .ig-txt{font-size:14px;color:var(--text);line-height:1.45;white-space:pre-wrap;word-break:break-word;margin:6px 0}
+.ig-int .ig-resp{font-size:13px;color:var(--text2);border-left:3px solid var(--ig-acc);padding-left:9px;white-space:pre-wrap;word-break:break-word}
+.ig-filtros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ig-filtro{border:1px solid var(--ig-borda);background:var(--ig-card);color:var(--text2);border-radius:999px;padding:5px 12px;font-family:inherit;font-size:12px;cursor:pointer}
+.ig-filtro.on{border-color:var(--ig-acc);color:var(--text)}
+.ig-vazio{color:var(--text2);font-size:13px;padding:24px 8px;text-align:center}
+@media (max-width:768px){
+  .ig-card{grid-template-columns:minmax(0,1fr)}
+  .ig-midia video,.ig-midia img{max-height:420px}
+  .ig-metr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ig-ctrl-item{flex:1 1 100%}
+}
+</style>
 </head>
 <body>
 
@@ -887,6 +951,7 @@ body.suporte-on #botAlertBanner{top:36px}
   <div class="nav-item" id="nav-fiscal" onclick="showPanel('fiscal',this)"><span class="nav-icon">🧾</span> Fiscal</div>
   <div class="nav-item" onclick="showPanel('config',this)"><span class="nav-icon">⚙️</span> Configurações</div>
   <div class="nav-item" onclick="showPanel('robo',this)"><span class="nav-icon">🤖</span> Robô</div>
+  <div class="nav-item" id="nav-instagram" style="display:none" onclick="showPanel('instagram',this)"><span class="nav-icon">📸</span> Instagram <span class="nav-badge" id="navBadgeIg" style="display:none">0</span></div>
   <div class="nav-item" onclick="showPanel('whatsapp',this)"><span class="nav-icon">📱</span> <span data-en="WhatsApp Connection">Conexão WhatsApp</span></div>
   <div class="sb-bottom">
     <div class="sb-store">
@@ -1980,6 +2045,14 @@ body.suporte-on #botAlertBanner{top:36px}
           <button onclick="abrirHistoricoCaixa()" style="padding:12px 24px;background:var(--bg3);color:var(--text);border:1px solid var(--border2);border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">Ver histórico</button>
         </div>
 
+      </div>
+    </div>
+
+    <!-- INSTAGRAM AUTOMÁTICO (Fase 1) — só joey + config/features.instagramAuto; montado por _igRender() -->
+    <div id="panel-instagram" style="display:none;height:100%;overflow:hidden">
+      <div class="panel-inner" id="igRaiz" onfocusout="_igFocoSaiu()">
+        <div class="panel-head"><h2>📸 Instagram</h2></div>
+        <div class="ig-vazio">Carregando…</div>
       </div>
     </div>
 
@@ -3212,7 +3285,7 @@ function getDefaultCardapio() {
 
 function showPanel(panel, navEl) {
   const titulos={pedidos:'Meus Pedidos',salao:'🍽️ Salão',caixa:'💰 Fechamento de Caixa',cardapio:'Gestor de Cardápio',relatorios:'Relatórios',clientes:'Relatório de Clientes',fiscal:'Fiscal',config:'Configurações',robo:'🤖 Robô',whatsapp:'📱 Conexão WhatsApp'};
-  ['pedidos','salao','caixa','cardapio','relatorios','clientes','fiscal','config','robo','whatsapp'].forEach(p => {
+  ['pedidos','salao','caixa','cardapio','relatorios','clientes','fiscal','config','robo','whatsapp','instagram'].forEach(p => {
     document.getElementById('panel-'+p).style.display = p===panel ? 'flex' : 'none';
   });
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
@@ -3229,6 +3302,7 @@ function showPanel(panel, navEl) {
   if (panel==='salao')      renderSalao();
   if (panel==='caixa')      renderCaixa();
   if (panel==='whatsapp')   renderCloudApiCard();
+  if (panel==='instagram')  { document.getElementById('topbarTitle').textContent = '📸 Instagram'; _igRender(); }
 }
 
 // ── Conexão WhatsApp ──────────────────────────────────────────────
@@ -4771,6 +4845,7 @@ function iniciarIaListeners() {
   db.doc(`clientes/${slug}/config/features`).onSnapshot(
     s => {
       _iaFeatures = s.exists ? (s.data() || {}) : {}; _setIaTogglesUI(); _aplicarGateJoeyIA();
+      if (typeof _igAplicarGate === 'function') _igAplicarGate();   // aba Instagram (só joey + instagramAuto)
       // Base de fatos: aparece pro tenant com a IA v2 (e pro Joey, que preenche antes de ligar).
       const fatos = document.getElementById('secaoFatosIA');
       if (fatos) {
@@ -17903,6 +17978,295 @@ document.addEventListener('click', function(e) {
     </div>
   </div>
 </div>
+<script id="instagram-auto-js">
+// ── Instagram automático (Fase 1) — SÓ o tenant joey, atrás de config/features.instagramAuto ─────────────
+// Os posts chegam da fila do Drive pela ponte do JoeyAuto (clientes/joey/instagram_posts); quem publica é a Cloud
+// Function instagramPublicar (gestaojoey-admin/functions/instagram.js). Aqui: aprovar/recusar/editar, ver os
+// publicados com as métricas, as interações (comentário/direct) com resposta manual, e os interruptores
+// (Pausar tudo, modo das respostas, publicar de verdade). As regras do Firestore travam o resto (status 'aprovado'
+// só com aprovado:true; post publicado ou em processamento não se mexe).
+let _igLigado = false, _igHashFeito = false, _igPendente = false;
+let _igUnsub = [], _igPosts = [], _igInter = [], _igCfg = {}, _igEstado = {}, _igMetr = null;
+let _igAba = 'fila', _igFiltro = 'todas', _igConfirmaReal = false;
+const _igRasc = {};          // rascunho por post: { legenda, hora } — sobrevive aos re-render dos snapshots
+const _igRecusa = {};        // post com a caixa de recusa aberta
+const _igRespAberta = {};    // interação com a caixa de resposta aberta
+const _IG_TIPO = { REELS: 'Reels', STORIES: 'Story', FEED: 'Foto no feed', CARROSSEL: 'Carrossel' };
+const _IG_ST = { aguardando_ok: 'Aguardando seu OK', aprovado: 'Aprovado — agendado', processando: 'Processando no Instagram',
+  pronto_teste: 'Pronto (teste) — não publicado', publicado: 'Publicado', erro: 'Erro', recusado: 'Recusado' };
+const _IG_IST = { respondida: 'Respondida', encaminhada: 'Encaminhada ao Fred', sugestao: 'Sugestão (não enviada)',
+  pendente_token: 'Esperando o token', registrada: 'Só registrada', erro: 'Erro', nova: 'Chegando…', processando: 'Analisando…' };
+const _IG_CAT = { horario: 'horário', como_pedir: 'como pedir', whatsapp: 'WhatsApp', preco: 'preço', elogio: 'elogio',
+  reclamacao: 'reclamação', pedido_andamento: 'pedido em andamento', desconto: 'desconto', parceria: 'parceria',
+  almoco: 'almoço', politica: 'política', outro: 'outro' };
+
+function _igAplicarGate() {
+  const on = slug === 'joey' && typeof _iaFeatures !== 'undefined' && !!_iaFeatures && _iaFeatures.instagramAuto === true;
+  const nav = document.getElementById('nav-instagram');
+  if (nav) nav.style.display = on ? '' : 'none';
+  if (on && !_igLigado) _igIniciar();
+  if (!on && _igLigado) _igParar();
+  if (on && !_igHashFeito && location.hash === '#instagram') { _igHashFeito = true; showPanel('instagram', nav); }
+}
+function _igIniciar() {
+  _igLigado = true;
+  const b = `clientes/${slug}`;
+  const erro = (o) => (e) => console.error('[IG] ' + o, e);
+  _igUnsub.push(db.collection(`${b}/instagram_posts`).onSnapshot(s => { _igPosts = s.docs.map(d => ({ _id: d.id, ...d.data() })); _igBadge(); _igRender(); }, erro('posts')));
+  _igUnsub.push(db.collection(`${b}/instagram_interacoes`).orderBy('recebidoEm', 'desc').limit(100).onSnapshot(s => { _igInter = s.docs.map(d => ({ _id: d.id, ...d.data() })); _igRender(); }, erro('interações')));
+  _igUnsub.push(db.doc(`${b}/config/instagram`).onSnapshot(s => { _igCfg = s.exists ? (s.data() || {}) : {}; _igRender(); }, erro('config')));
+  _igUnsub.push(db.doc(`${b}/config/instagramEstado`).onSnapshot(s => { _igEstado = s.exists ? (s.data() || {}) : {}; _igRender(); }, erro('estado')));
+  _igUnsub.push(db.collection(`${b}/instagram_metricas`).orderBy('data', 'desc').limit(1).onSnapshot(s => { _igMetr = s.empty ? null : s.docs[0].data(); _igRender(); }, erro('métricas')));
+}
+function _igParar() { _igUnsub.forEach(u => { try { u(); } catch (_) {} }); _igUnsub = []; _igLigado = false; }
+function _igBadge() {
+  const n = _igPosts.filter(p => p.status === 'aguardando_ok').length;
+  const el = document.getElementById('navBadgeIg');
+  if (el) { el.textContent = n; el.style.display = n ? '' : 'none'; }
+}
+function _igMs(v) { return v && typeof v.toMillis === 'function' ? v.toMillis() : (v ? Number(v) || 0 : 0); }
+function _igQuando(m) { return m ? new Date(m).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; }
+// datetime-local sempre no horário de Brasília (sem horário de verão desde 2019: -03:00 fixo)
+function _igParaLocal(m) { if (!m) return ''; const d = new Date(m - 3 * 3600000); return d.toISOString().slice(0, 16); }
+function _igDeLocal(v) {   // só AAAA-MM-DDTHH:MM (Date.parse aceita lixo: ':00-03:00' vira 01/01/2000)
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v || ''))) return null;
+  const t = Date.parse(v + ':00-03:00'); return Number.isFinite(t) ? t : null;
+}
+function _igNum(v) { return (v === null || v === undefined) ? '—' : Number(v).toLocaleString('pt-BR'); }
+
+// Não redesenha com o cursor dentro de um campo (o snapshot de outra coisa apagaria o foco); redesenha ao sair.
+function _igEditando() {
+  const a = document.activeElement;
+  return !!(a && a.closest && a.closest('#panel-instagram') && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName));
+}
+function _igFocoSaiu() { setTimeout(() => { if (_igPendente && !_igEditando()) { _igPendente = false; _igRender(); } }, 0); }
+
+function _igRender() {
+  const raiz = document.getElementById('igRaiz');
+  if (!raiz || !_igLigado) return;
+  if (_igEditando()) { _igPendente = true; return; }
+  const c = _igCfg || {};
+  const real = c.publicarDeVerdade === true, pausado = c.pausado === true, modo = c.respostas || 'auto';
+  const fila = _igPosts.filter(p => p.status !== 'publicado' && !(p.status === 'recusado' && Date.now() - _igMs(p.recusadoEm) > 7 * 86400000))
+    .sort((a, b) => _igMs(a.agendarPara) - _igMs(b.agendarPara));
+  const pubs = _igPosts.filter(p => p.status === 'publicado').sort((a, b) => _igMs(b.publicadoEm) - _igMs(a.publicadoEm));
+  const nAg = _igPosts.filter(p => p.status === 'aguardando_ok').length;
+  const nEnc = _igInter.filter(i => i.status === 'encaminhada' || i.status === 'sugestao' || i.status === 'pendente_token').length;
+  const est = _igEstado || {}, pub = est.publicador || {}, tok = est.token || {};
+  let h = '<div class="panel-head"><h2>📸 Instagram</h2></div>';
+  h += '<div class="ig-topo">'
+    + (pausado ? '<span class="ig-chip pausa">⏸ Tudo pausado</span>' : '')
+    + (real ? '<span class="ig-chip real">🟢 Publicando de verdade</span>' : '<span class="ig-chip teste">🧪 Modo teste — não publica de verdade</span>')
+    + `<span class="ig-chip">💬 Respostas: ${_esc({ auto: 'automáticas', sugerir: 'só sugestão', desligado: 'desligadas' }[modo] || modo)}</span>`
+    + (tok.naoExpira ? '<span class="ig-chip">🔑 Token de Página (não expira)</span>' : tok.expiraEm ? `<span class="ig-chip">🔑 Token vence ${_esc(_igQuando(_igMs(tok.expiraEm)))}</span>` : '')
+    + '</div>';
+  if (pub.resultado === 'token_pendente' || tok.valido === false) {
+    h += '<div class="ig-aviso">🔑 <b>O token do Instagram ainda não está configurado.</b> Os posts aprovados ficam esperando, e as respostas ficam como sugestão. Falta o passo da Meta (lista "PRA VOCÊ FAZER").</div>';
+  }
+  h += '<div class="ig-ctrl">'
+    + `<div class="ig-ctrl-item">⏸ Pausar tudo <label class="auto-switch"><input type="checkbox" ${pausado ? 'checked' : ''} onchange="_igPausar(this)"><span class="slider"></span></label></div>`
+    + `<div class="ig-ctrl-item">💬 Respostas <select onchange="_igModo(this)">${[['auto', 'Automáticas'], ['sugerir', 'Só sugerir'], ['desligado', 'Desligadas']].map(([v, l]) => `<option value="${v}" ${modo === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`
+    + `<div class="ig-ctrl-item">🚀 Publicar de verdade <label class="auto-switch"><input type="checkbox" ${real ? 'checked' : ''} onchange="_igReal(this)"><span class="slider"></span></label></div>`
+    + '</div>';
+  if (_igConfirmaReal && !real) {
+    h += '<div class="ig-confirma">Ligar a <b>publicação de verdade</b>? A partir daí, todo post <b>aprovado</b> sai no Instagram no horário marcado (a checagem roda a cada 5 min).'
+      + '<div class="ig-botoes"><button class="ig-btn ok" onclick="_igRealConfirmar(true)">Sim, publicar de verdade</button><button class="ig-btn" onclick="_igRealConfirmar(false)">Cancelar</button></div></div>';
+  }
+  const aba = (k, l, n) => `<button class="ig-aba ${_igAba === k ? 'on' : ''}" data-aba="${k}" onclick="_igIrAba(this.dataset.aba)">${l}${n ? `<span class="ig-n">${n}</span>` : ''}</button>`;
+  h += '<div class="ig-abas">' + aba('fila', 'Fila', nAg) + aba('publicados', 'Publicados', 0) + aba('interacoes', 'Interações', nEnc) + '</div>';
+  if (_igAba === 'fila') h += fila.length ? fila.map(_igCardPost).join('') : '<div class="ig-vazio">Nada na fila. Os posts chegam da pasta <b>_instagram\\fila</b> do Drive.</div>';
+  if (_igAba === 'publicados') h += _igPublicadosHtml(pubs);
+  if (_igAba === 'interacoes') h += _igInteracoesHtml();
+  raiz.innerHTML = h;
+}
+function _igIrAba(k) { _igAba = k; _igRender(); }
+
+function _igMidiaHtml(p) {
+  const arqs = p.arquivos || [];
+  if (!arqs.length) return '<div class="ig-vazio">sem mídia</div>';
+  const a = arqs[0];
+  const ehVid = /^video\//.test(a.contentType || '') || /\.(mp4|mov)$/i.test(a.nome || '');
+  const el = !a.url ? '<div class="ig-vazio">mídia ainda subindo…</div>'
+    : ehVid ? `<video src="${_esc(a.url)}" controls muted playsinline preload="metadata"></video>`
+    : `<img src="${_esc(a.url)}" alt="" loading="lazy">`;
+  return el + (arqs.length > 1 ? `<div class="ig-mais">+ ${arqs.length - 1} arquivo(s) no carrossel</div>` : '');
+}
+function _igCardPost(p) {
+  const id = p._id, r = _igRasc[id] || {};
+  const editavel = ['aguardando_ok', 'aprovado', 'recusado'].includes(p.status);
+  const leg = r.legenda !== undefined ? r.legenda : (p.legenda || '');
+  const hora = r.hora !== undefined ? r.hora : _igParaLocal(_igMs(p.agendarPara));
+  const story = p.tipo === 'STORIES';
+  let h = `<div class="ig-card"><div class="ig-midia">${_igMidiaHtml(p)}</div><div>`;
+  h += `<div class="ig-linha"><span class="ig-tipo">${_esc(_IG_TIPO[p.tipo] || p.tipo || '')}</span><span class="ig-st ${_esc(p.status)}">${_esc(_IG_ST[p.status] || p.status)}</span><span class="ig-id">${_esc(id)}</span></div>`;
+  if (story) h += '<div class="ig-nota">Story não tem legenda.</div>';
+  else h += `<label class="ig-lb">Legenda</label><textarea class="ig-ta" data-id="${_esc(id)}" ${editavel ? '' : 'disabled'} oninput="_igRascLeg(this)">${_esc(leg)}</textarea><div class="ig-cont">${leg.length}/2200</div>`;
+  h += `<label class="ig-lb">Publicar em (horário de Brasília)</label><input type="datetime-local" class="ig-in" data-id="${_esc(id)}" value="${_esc(hora)}" ${editavel ? '' : 'disabled'} oninput="_igRascHora(this)">`;
+  h += '<div class="ig-botoes">';
+  if (editavel) {
+    if (p.status !== 'aprovado') h += `<button class="ig-btn ok" data-id="${_esc(id)}" onclick="_igAprovar(this.dataset.id)">✓ Aprovar</button>`;
+    h += `<button class="ig-btn" data-id="${_esc(id)}" onclick="_igSalvar(this.dataset.id)">Salvar alterações</button>`;
+    if (p.status !== 'recusado') h += `<button class="ig-btn nao" data-id="${_esc(id)}" onclick="_igAbrirRecusa(this.dataset.id)">✕ Recusar</button>`;
+    if (p.status === 'recusado' || p.status === 'aprovado') h += `<button class="ig-btn" data-id="${_esc(id)}" onclick="_igVoltarFila(this.dataset.id)">↩ Voltar a aguardar OK</button>`;
+  } else if (p.status === 'erro') {
+    if (p.aprovado === true) h += `<button class="ig-btn ok" data-id="${_esc(id)}" onclick="_igTentarDeNovo(this.dataset.id)">↻ Tentar de novo</button>`;
+    h += `<button class="ig-btn" data-id="${_esc(id)}" onclick="_igVoltarFila(this.dataset.id)">↩ Voltar para a fila</button>`;
+  } else if (p.status === 'pronto_teste') {
+    h += `<button class="ig-btn ok" data-id="${_esc(id)}" onclick="_igTentarDeNovo(this.dataset.id)">↻ Aprovar de novo</button>`;
+    h += `<button class="ig-btn" data-id="${_esc(id)}" onclick="_igVoltarFila(this.dataset.id)">↩ Voltar para a fila</button>`;
+  }
+  h += '</div>';
+  if (_igRecusa[id]) {
+    h += `<label class="ig-lb">Por que recusar? (opcional — o Claude do chat lê no status)</label><input class="ig-in" id="igMotivo_${_esc(id)}" maxlength="300">`
+      + `<div class="ig-botoes"><button class="ig-btn nao" data-id="${_esc(id)}" onclick="_igRecusar(this.dataset.id)">Confirmar recusa</button><button class="ig-btn" data-id="${_esc(id)}" onclick="_igFecharRecusa(this.dataset.id)">Cancelar</button></div>`;
+  }
+  if (p.status === 'aprovado') h += `<div class="ig-nota">Aprovado${p.aprovadoPor ? ' por ' + _esc(p.aprovadoPor) : ''}. ${_igMs(p.agendarPara) <= Date.now() ? 'O horário já passou: entra na próxima checagem (até 5 min).' : 'Sai em ' + _esc(_igQuando(_igMs(p.agendarPara))) + '.'}${_igCfg.publicarDeVerdade === true ? '' : ' Modo teste: vai só até o container ficar pronto.'}</div>`;
+  if (p.nota) h += `<div class="ig-nota">${_esc(p.nota)}</div>`;
+  if (p.erro) h += `<div class="ig-nota erro">⚠️ ${_esc(p.erro)}</div>`;
+  if (p.motivoRecusa && p.status === 'recusado') h += `<div class="ig-nota">Motivo da recusa: ${_esc(p.motivoRecusa)}</div>`;
+  return h + '</div></div>';
+}
+function _igRascLeg(el) { const id = el.dataset.id; (_igRasc[id] = _igRasc[id] || {}).legenda = el.value; const c = el.nextElementSibling; if (c) c.textContent = el.value.length + '/2200'; }
+function _igRascHora(el) { const id = el.dataset.id; (_igRasc[id] = _igRasc[id] || {}).hora = el.value; }
+function _igAbrirRecusa(id) { _igRecusa[id] = true; _igRender(); }
+function _igFecharRecusa(id) { delete _igRecusa[id]; _igRender(); }
+function _igQuem() { const u = firebase.auth().currentUser; return (u && (u.email || u.uid)) || 'painel'; }
+
+// Campos editados (legenda + horário) do rascunho, validados. null = inválido (já avisou).
+function _igCamposEditados(p) {
+  const r = _igRasc[p._id] || {};
+  const legenda = r.legenda !== undefined ? r.legenda : (p.legenda || '');
+  if (legenda.length > 2200) { notify('A legenda passa de 2.200 caracteres.', 'error'); return null; }
+  const hora = r.hora !== undefined ? r.hora : _igParaLocal(_igMs(p.agendarPara));
+  const ms = _igDeLocal(hora);
+  if (!ms) { notify('Horário inválido.', 'error'); return null; }
+  return { legenda, agendarPara: firebase.firestore.Timestamp.fromMillis(ms), agendarParaIso: hora + ':00-03:00' };
+}
+async function _igAtualizar(id, dados, ok) {
+  try {
+    await db.doc(`clientes/${slug}/instagram_posts/${id}`).update(dados);
+    delete _igRasc[id]; delete _igRecusa[id];
+    if (ok) notify(ok);
+  } catch (e) {
+    console.error('[IG] update', e);
+    notify('Não consegui salvar: ' + (e.code === 'permission-denied' ? 'esse post já não pode ser alterado.' : e.message), 'error');
+  }
+  _igRender();
+}
+function _igPost(id) { return _igPosts.find(p => p._id === id); }
+async function _igAprovar(id) {
+  const p = _igPost(id); if (!p) return;
+  const ed = _igCamposEditados(p); if (!ed) return;
+  const quando = ed.agendarPara.toMillis() <= Date.now() ? 'na próxima checagem (até 5 min)' : _igQuando(ed.agendarPara.toMillis());
+  await _igAtualizar(id, { ...ed, status: 'aprovado', aprovado: true, aprovadoEm: firebase.firestore.FieldValue.serverTimestamp(), aprovadoPor: _igQuem() },
+    `✓ Aprovado — sai ${quando}${_igCfg.publicarDeVerdade === true ? '' : ' (modo teste: só até o container)'}.`);
+}
+async function _igSalvar(id) {
+  const p = _igPost(id); if (!p) return;
+  const ed = _igCamposEditados(p); if (!ed) return;
+  await _igAtualizar(id, { ...ed, status: p.status, aprovado: p.status === 'aprovado', editadoEm: firebase.firestore.FieldValue.serverTimestamp(), editadoPor: _igQuem() }, 'Alterações salvas.');
+}
+async function _igRecusar(id) {
+  const p = _igPost(id); if (!p) return;
+  const el = document.getElementById('igMotivo_' + id);
+  await _igAtualizar(id, { status: 'recusado', aprovado: false, recusadoEm: firebase.firestore.FieldValue.serverTimestamp(), recusadoPor: _igQuem(), motivoRecusa: (el && el.value.trim()) || '' }, 'Post recusado.');
+}
+async function _igVoltarFila(id) {
+  await _igAtualizar(id, { status: 'aguardando_ok', aprovado: false, erro: null, nota: null }, 'Voltou para a fila, aguardando OK.');
+}
+async function _igTentarDeNovo(id) {
+  await _igAtualizar(id, { status: 'aprovado', aprovado: true, erro: null, nota: null, aprovadoEm: firebase.firestore.FieldValue.serverTimestamp(), aprovadoPor: _igQuem() }, 'Aprovado de novo — entra na próxima checagem.');
+}
+
+function _igPublicadosHtml(pubs) {
+  let h = '';
+  const m = _igMetr;
+  if (m && m.conta) {
+    h += `<div class="ig-metr" style="margin:0 0 12px"><div><b>${_igNum(m.conta.followers_count)}</b><span>seguidores</span></div><div><b>${_igNum(m.conta.reach)}</b><span>alcance da conta (dia)</span></div><div><b>${_igNum((m.posts || []).length)}</b><span>posts nos últimos 30 dias</span></div></div>`;
+  }
+  if (!pubs.length) return h + '<div class="ig-vazio">Nenhum post publicado pelo sistema ainda.</div>';
+  return h + pubs.map(p => {
+    const mt = p.metricas || {};
+    return `<div class="ig-card"><div class="ig-midia">${_igMidiaHtml(p)}</div><div>`
+      + `<div class="ig-linha"><span class="ig-tipo">${_esc(_IG_TIPO[p.tipo] || p.tipo)}</span><span class="ig-st publicado">Publicado ${_esc(_igQuando(_igMs(p.publicadoEm)))}</span></div>`
+      + (p.permalink ? `<a class="ig-btn" style="display:inline-block;text-decoration:none" href="${_esc(p.permalink)}" target="_blank" rel="noopener">Abrir no Instagram ↗</a>` : '')
+      + `<div class="ig-metr"><div><b>${_igNum(mt.alcance)}</b><span>alcance</span></div><div><b>${_igNum(mt.visualizacoes)}</b><span>visualizações</span></div><div><b>${_igNum(mt.curtidas)}</b><span>curtidas</span></div>`
+      + `<div><b>${_igNum(mt.comentarios)}</b><span>comentários</span></div><div><b>${_igNum(mt.salvamentos)}</b><span>salvamentos</span></div><div><b>${_igNum(mt.compartilhamentos)}</b><span>compartilhamentos</span></div></div>`
+      + `<div class="ig-nota">${p.metricasEm ? 'Métricas de ' + _esc(_igQuando(_igMs(p.metricasEm))) + ' (atualizam todo dia às 6h).' : 'As métricas aparecem na próxima atualização (todo dia às 6h).'}</div>`
+      + `<div class="ig-nota">${_esc(p.legenda || '')}</div></div></div>`;
+  }).join('');
+}
+
+function _igInteracoesHtml() {
+  const filtros = [['todas', 'Todas'], ['encaminhada', 'Encaminhadas'], ['respondida', 'Respondidas'], ['sugestao', 'Sugestões / esperando token']];
+  let h = '<div class="ig-filtros">' + filtros.map(([k, l]) => `<button class="ig-filtro ${_igFiltro === k ? 'on' : ''}" data-f="${k}" onclick="_igFiltrar(this.dataset.f)">${l}</button>`).join('') + '</div>';
+  const lista = _igInter.filter(i => _igFiltro === 'todas' || i.status === _igFiltro || (_igFiltro === 'sugestao' && i.status === 'pendente_token'));
+  if (!lista.length) return h + '<div class="ig-vazio">Nenhum comentário ou direct por aqui.</div>';
+  return h + lista.map(i => {
+    const id = i._id, dm = i.tipo === 'dm';
+    const fora = dm && Date.now() - _igMs(i.recebidoEm) > 24 * 3600000;
+    const quem = i.autorNome ? '@' + i.autorNome : (dm ? 'direct' : 'comentário');
+    let x = `<div class="ig-int"><div class="ig-linha"><span class="ig-tipo">${dm ? '✉️ Direct' : '💬 Comentário'}</span><b style="font-size:13px">${_esc(quem)}</b>`
+      + `<span class="ig-st ${i.status === 'encaminhada' ? 'aguardando_ok' : i.status === 'respondida' ? 'publicado' : i.status === 'erro' ? 'erro' : ''}">${_esc(_IG_IST[i.status] || i.status)}${i.status === 'respondida' ? (i.respondidaPor === 'humano' ? ' pela equipe' : ' automática') : ''}</span>`
+      + (i.categoria ? `<span class="ig-st">${_esc(_IG_CAT[i.categoria] || i.categoria)}</span>` : '') + (i.teste ? '<span class="ig-st">🧪 teste</span>' : '')
+      + `<span class="ig-id">${_esc(_igQuando(_igMs(i.recebidoEm)))}</span></div>`
+      + `<div class="ig-txt">${_esc(i.texto || '')}</div>`;
+    if (i.resposta && i.status === 'respondida') x += `<div class="ig-resp">${_esc(i.resposta)}</div>`;
+    if (i.respostaSugerida && i.status !== 'respondida') x += `<div class="ig-resp">Sugestão: ${_esc(i.respostaSugerida)}</div>`;
+    if (i.motivo && i.status !== 'respondida') x += `<div class="ig-nota">Motivo: ${_esc(i.motivo)}</div>`;
+    if (i.erro) x += `<div class="ig-nota erro">⚠️ ${_esc(i.erro)}</div>`;
+    if (i.status !== 'respondida' && i.status !== 'nova' && i.status !== 'processando') {
+      if (fora) x += '<div class="ig-nota">A janela de 24 h do direct fechou — responda pelo app do Instagram.</div>';
+      else if (_igRespAberta[id]) {
+        x += `<textarea class="ig-ta" style="min-height:70px;margin-top:8px" id="igResp_${_esc(id)}" maxlength="1000">${_esc(i.respostaSugerida || '')}</textarea>`
+          + `<div class="ig-botoes"><button class="ig-btn ok" data-id="${_esc(id)}" onclick="_igEnviarResposta(this, this.dataset.id)">Enviar resposta</button><button class="ig-btn" data-id="${_esc(id)}" onclick="_igFecharResp(this.dataset.id)">Cancelar</button></div>`;
+      } else x += `<div class="ig-botoes"><button class="ig-btn" data-id="${_esc(id)}" onclick="_igAbrirResp(this.dataset.id)">Responder</button></div>`;
+    }
+    return x + '</div>';
+  }).join('');
+}
+function _igFiltrar(f) { _igFiltro = f; _igRender(); }
+function _igAbrirResp(id) { _igRespAberta[id] = true; _igRender(); }
+function _igFecharResp(id) { delete _igRespAberta[id]; _igRender(); }
+async function _igEnviarResposta(btn, id) {
+  const el = document.getElementById('igResp_' + id);
+  const texto = el ? el.value.trim() : '';
+  if (!texto) { notify('Escreva a resposta.', 'error'); return; }
+  btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const fn = firebase.app().functions('southamerica-east1').httpsCallable('instagramResponderManual');
+    const r = await fn({ interacaoId: id, texto });
+    delete _igRespAberta[id];
+    notify(r.data && r.data.simulada ? 'Resposta registrada (interação de teste — nada foi enviado ao Instagram).' : 'Resposta enviada no Instagram.');
+  } catch (e) {
+    notify('Não enviei: ' + (e.message || e), 'error');
+    btn.disabled = false; btn.textContent = 'Enviar resposta';
+    return;
+  }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  _igRender();
+}
+
+async function _igSalvarCfg(dados, ok) {
+  try {
+    await db.doc(`clientes/${slug}/config/instagram`).set({ ...dados, alteradoEm: firebase.firestore.FieldValue.serverTimestamp(), alteradoPor: _igQuem() }, { merge: true });
+    if (ok) notify(ok);
+  } catch (e) { console.error('[IG] config', e); notify('Não consegui salvar: ' + e.message, 'error'); }
+}
+function _igPausar(el) { _igSalvarCfg({ pausado: el.checked }, el.checked ? '⏸ Instagram pausado: nada é publicado e nada é respondido.' : '▶️ Instagram retomado.'); el.blur(); }
+function _igModo(el) { _igSalvarCfg({ respostas: el.value }, 'Modo das respostas salvo.'); el.blur(); }
+function _igReal(el) {
+  el.blur();
+  if (!el.checked) { _igConfirmaReal = false; _igSalvarCfg({ publicarDeVerdade: false }, '🧪 Voltou ao modo teste: nada é publicado de verdade.'); return; }
+  el.checked = false; _igConfirmaReal = true; _igRender();     // liga só depois da confirmação na própria tela
+}
+function _igRealConfirmar(sim) {
+  _igConfirmaReal = false;
+  if (sim) _igSalvarCfg({ publicarDeVerdade: true }, '🟢 Publicação de verdade ligada.');
+  _igRender();
+}
+</script>
+
 <script id="mobile-iphone-js">
 // iPhone (até 768px): só layout. No desktop nada aqui é criado nem executado.
 (function () {
