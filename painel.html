@@ -6125,6 +6125,45 @@ function _horaPrevista(p) {
   return `Previsão de entrega: ${hh}:${mm}`;
 }
 
+// Bloco de pagamento das comandas (Fred, 29/11/2026): o mesmo no cupom e na comanda de produção —
+// "já pago / não cobrar", "cobrar R$", troco. Antes só o cupom (🖨️ do card) dizia "não cobrar".
+function _blocoPagamentoComanda(p) {
+  const formaPag = _esc((p.pagamento || '').toUpperCase() || '-');
+  const jaPago   = p.pago === true || p.pixStatus === 'pago' || (p.pagamento === 'pix' && p.pixStatus === 'pago');
+  const trocoVal = (p.pagamento === 'dinheiro' && p.troco > 0) ? p.troco : 0;
+  const totalNum = p.total || 0;
+
+  let pagBlocoHtml = '';
+  if (jaPago) {
+    pagBlocoHtml = `
+      <div class="cli">${formaPag}</div>
+      <div class="cli">Pagamento ja realizado</div>
+      <div class="centro-bold">* Nao cobrar do cliente *</div>`;
+  } else if (p.pagamento === 'dinheiro') {
+    const levarTroco = trocoVal - totalNum;
+    const trocoHtml = trocoVal > 0
+      ? `<div class="cli">TROCO PARA: R$ ${trocoVal.toFixed(2).replace('.', ',')}</div>${levarTroco > 0 ? `<div class="centro-bold">LEVAR TROCO: R$ ${levarTroco.toFixed(2).replace('.', ',')}</div>` : ''}`
+      : `<div class="cli">SEM TROCO</div>`;
+    pagBlocoHtml = `
+      <div class="cli">${formaPag}</div>
+      <div class="cli">Receber: R$ ${totalNum.toFixed(2).replace('.', ',')}</div>
+      ${trocoHtml}`;
+  } else if (p.pagamento === 'pix' && p.pagamentoManual) {
+    pagBlocoHtml = `
+      <div class="cli">PIX (na entrega)</div>
+      <div class="cli">Cobrar via Pix: R$ ${totalNum.toFixed(2).replace('.', ',')}</div>
+      <div class="centro-bold">* Cobrar do cliente *</div>`;
+  } else if (['cartao','credito','debito'].includes(p.pagamento)) {
+    pagBlocoHtml = `
+      <div class="cli">${formaPag}</div>
+      <div class="cli">Cobrar: R$ ${totalNum.toFixed(2).replace('.', ',')}</div>
+      <div class="centro-bold">* Cobrar do cliente *</div>`;
+  } else {
+    pagBlocoHtml = `<div class="cli">${formaPag}</div>`;
+  }
+  return pagBlocoHtml;
+}
+
 function gerarHtmlComanda(p) {
   if (_ehIfood(p)) return gerarHtmlComandaIfood(p);
   if (_eh99(p)) return gerarHtmlComanda99(p);
@@ -6192,40 +6231,7 @@ function gerarHtmlComanda(p) {
     if (c.ref) enderecoHtml += `<div class="cli">Ref: ${_esc(c.ref)}</div>`;
   }
 
-  // Pagamento
-  const formaPag = _esc((p.pagamento || '').toUpperCase() || '-');
-  const jaPago   = p.pago === true || p.pixStatus === 'pago' || (p.pagamento === 'pix' && p.pixStatus === 'pago');
-  const trocoVal = (p.pagamento === 'dinheiro' && p.troco > 0) ? p.troco : 0;
-  const totalNum = p.total || 0;
-
-  let pagBlocoHtml = '';
-  if (jaPago) {
-    pagBlocoHtml = `
-      <div class="cli">${formaPag}</div>
-      <div class="cli">Pagamento ja realizado</div>
-      <div class="centro-bold">* Nao cobrar do cliente *</div>`;
-  } else if (p.pagamento === 'dinheiro') {
-    const levarTroco = trocoVal - totalNum;
-    const trocoHtml = trocoVal > 0
-      ? `<div class="cli">TROCO PARA: R$ ${trocoVal.toFixed(2).replace('.', ',')}</div>${levarTroco > 0 ? `<div class="centro-bold">LEVAR TROCO: R$ ${levarTroco.toFixed(2).replace('.', ',')}</div>` : ''}`
-      : `<div class="cli">SEM TROCO</div>`;
-    pagBlocoHtml = `
-      <div class="cli">${formaPag}</div>
-      <div class="cli">Receber: R$ ${totalNum.toFixed(2).replace('.', ',')}</div>
-      ${trocoHtml}`;
-  } else if (p.pagamento === 'pix' && p.pagamentoManual) {
-    pagBlocoHtml = `
-      <div class="cli">PIX (na entrega)</div>
-      <div class="cli">Cobrar via Pix: R$ ${totalNum.toFixed(2).replace('.', ',')}</div>
-      <div class="centro-bold">* Cobrar do cliente *</div>`;
-  } else if (['cartao','credito','debito'].includes(p.pagamento)) {
-    pagBlocoHtml = `
-      <div class="cli">${formaPag}</div>
-      <div class="cli">Cobrar: R$ ${totalNum.toFixed(2).replace('.', ',')}</div>
-      <div class="centro-bold">* Cobrar do cliente *</div>`;
-  } else {
-    pagBlocoHtml = `<div class="cli">${formaPag}</div>`;
-  }
+  const pagBlocoHtml = _blocoPagamentoComanda(p);
 
   const subtotal = (p.subtotal || p.total || 0).toFixed(2).replace('.', ',');
   const taxaVal  = p.taxaEntrega || 0;
@@ -6330,7 +6336,7 @@ function _executarImpressao(p) {
   if (!p) { console.error('[PRINT] pedido nulo'); return; }
   console.log('[PRINT] executando impressão pedido ' + p.id);
   try {
-    _dispararHtml(gerarHtmlComanda(p));
+    _dispararHtml(gerarHtmlPedidoProducao(p));   // um modelo só (Fred, 29/11): o 🖨️ sai igual à comanda automática
   } catch (e) {
     console.error('[PRINT] erro ao montar o cupom:', e);
     notify('Erro ao montar o cupom: ' + (e && e.message), 'error');
@@ -6574,8 +6580,7 @@ ${obsHtml}
 <div class="line">${dash}</div>
 
 <div class="pag-label">Pagamento:</div>
-<div class="cli">${pagamento}</div>
-${trocoHtmlProd}
+${_blocoPagamentoComanda(p)}
 <div class="line">${dash}</div>
 
 <div class="row-val"><span>Subtotal:</span><span>R$ ${subtotal}</span></div>
@@ -6772,7 +6777,7 @@ async function gjpTesteImpressao() {
     subtotal: 61, taxaEntrega: 5, total: 66, pagamento: 'dinheiro', troco: 80
   };
   try {
-    await window.gestaoJoeyPrint.imprimir(gerarHtmlComanda(pedidoFake), 1);
+    await window.gestaoJoeyPrint.imprimir(gerarHtmlPedidoProducao(pedidoFake), 1);
     notify('Cupom de teste enviado para ' + _gjpImpressora + ' 🖨️');
   } catch (e) {
     notify('Falhou na impressora nativa: ' + (e && e.message), 'error');
