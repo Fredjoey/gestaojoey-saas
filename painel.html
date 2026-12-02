@@ -882,6 +882,23 @@ body.suporte-on #botAlertBanner{top:36px}
   .ig-metr{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ig-ctrl-item{flex:1 1 100%}
 }
+/* Semana em colunas (pauta no piloto automático, 01/12/2026) — só leitura + "aprovar dia" */
+.ig-semana{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.ig-dia{flex:0 0 230px;scroll-snap-align:start;background:var(--ig-card);border:1px solid var(--ig-borda);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.ig-dia.hoje{border-color:rgba(232,119,34,.6)}
+.ig-dia-tit{font-weight:800;font-size:14px;color:var(--text)}
+.ig-dia-tema{font-size:12px;color:var(--text2);margin-top:-4px}
+.ig-it{background:var(--ig-bg);border:1px solid var(--ig-borda);border-radius:10px;padding:8px;font-size:12px;color:var(--text);display:flex;flex-direction:column;gap:5px}
+.ig-it-h{display:flex;justify-content:space-between;gap:6px;font-weight:700}
+.ig-it-o{color:var(--text2);line-height:1.35;word-break:break-word}
+.ig-it .ig-mini{width:100%;max-height:170px;object-fit:cover;border-radius:8px;background:#000;display:block}
+.ig-sst{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid var(--ig-borda);color:var(--text2)}
+.ig-sst.esperando{color:#fbbf24;border-color:rgba(251,191,36,.45)}
+.ig-sst.aprovado{color:#34d399;border-color:rgba(52,211,153,.45)}
+.ig-sst.publicado{color:#60a5fa;border-color:rgba(96,165,250,.45)}
+.ig-sst.falta{color:#f87171;border-color:rgba(248,113,113,.45)}
+.ig-dia .ig-btn{width:100%}
+.ig-dia-conf{font-size:12px;line-height:1.4;color:var(--text);background:rgba(232,119,34,.1);border:1px solid rgba(232,119,34,.45);border-radius:8px;padding:8px}
 </style>
 </head>
 <body>
@@ -17992,7 +18009,9 @@ document.addEventListener('click', function(e) {
 // só com aprovado:true; post publicado ou em processamento não se mexe).
 let _igLigado = false, _igHashFeito = false, _igPendente = false;
 let _igUnsub = [], _igPosts = [], _igInter = [], _igCfg = {}, _igEstado = {}, _igMetr = null;
-let _igAba = 'fila', _igFiltro = 'todas', _igConfirmaReal = false;
+let _igAba = null, _igFiltro = 'todas', _igConfirmaReal = false; // null = Semana se há pauta, senão Fila
+// Semana (pauta no piloto automático): a pauta viva, o dia esperando confirmação e o que cada dia mostrou (id + versão)
+let _igPauta = null, _igSemConf = null, _igSemAlvo = {}, _igSemAprovando = false;
 const _igRasc = {};          // rascunho por post: { legenda, hora } — sobrevive aos re-render dos snapshots
 const _igRecusa = {};        // post com a caixa de recusa aberta
 const _igRespAberta = {};    // interação com a caixa de resposta aberta
@@ -18018,6 +18037,7 @@ function _igIniciar() {
   const b = `clientes/${slug}`;
   const erro = (o) => (e) => console.error('[IG] ' + o, e);
   _igUnsub.push(db.collection(`${b}/instagram_posts`).onSnapshot(s => { _igPosts = s.docs.map(d => ({ _id: d.id, ...d.data() })); _igBadge(); _igRender(); }, erro('posts')));
+  _igUnsub.push(db.doc(`${b}/instagram_pauta/atual`).onSnapshot(s => { _igPauta = s.exists ? (s.data() || {}) : null; _igRender(); }, erro('pauta')));
   _igUnsub.push(db.collection(`${b}/instagram_interacoes`).orderBy('recebidoEm', 'desc').limit(100).onSnapshot(s => { _igInter = s.docs.map(d => ({ _id: d.id, ...d.data() })); _igRender(); }, erro('interações')));
   _igUnsub.push(db.doc(`${b}/config/instagram`).onSnapshot(s => { _igCfg = s.exists ? (s.data() || {}) : {}; _igRender(); }, erro('config')));
   _igUnsub.push(db.doc(`${b}/config/instagramEstado`).onSnapshot(s => { _igEstado = s.exists ? (s.data() || {}) : {}; _igRender(); }, erro('estado')));
@@ -18077,14 +18097,140 @@ function _igRender() {
     h += '<div class="ig-confirma">Ligar a <b>publicação de verdade</b>? A partir daí, todo post <b>aprovado</b> sai no Instagram no horário marcado (a checagem roda a cada 5 min).'
       + '<div class="ig-botoes"><button class="ig-btn ok" onclick="_igRealConfirmar(true)">Sim, publicar de verdade</button><button class="ig-btn" onclick="_igRealConfirmar(false)">Cancelar</button></div></div>';
   }
-  const aba = (k, l, n) => `<button class="ig-aba ${_igAba === k ? 'on' : ''}" data-aba="${k}" onclick="_igIrAba(this.dataset.aba)">${l}${n ? `<span class="ig-n">${n}</span>` : ''}</button>`;
-  h += '<div class="ig-abas">' + aba('fila', 'Fila', nAg) + aba('publicados', 'Publicados', 0) + aba('interacoes', 'Interações', nEnc) + '</div>';
-  if (_igAba === 'fila') h += fila.length ? fila.map(_igCardPost).join('') : '<div class="ig-vazio">Nada na fila. Os posts chegam da pasta <b>_instagram\\fila</b> do Drive.</div>';
-  if (_igAba === 'publicados') h += _igPublicadosHtml(pubs);
-  if (_igAba === 'interacoes') h += _igInteracoesHtml();
+  const abaV = _igAba || (_igPauta && Array.isArray(_igPauta.itens) && _igPauta.itens.length ? 'semana' : 'fila');
+  const aba = (k, l, n) => `<button class="ig-aba ${abaV === k ? 'on' : ''}" data-aba="${k}" onclick="_igIrAba(this.dataset.aba)">${l}${n ? `<span class="ig-n">${n}</span>` : ''}</button>`;
+  h += '<div class="ig-abas">' + aba('semana', 'Semana', 0) + aba('fila', 'Fila', nAg) + aba('publicados', 'Publicados', 0) + aba('interacoes', 'Interações', nEnc) + '</div>';
+  if (abaV === 'semana') h += _igSemanaHtml();
+  if (abaV === 'fila') h += fila.length ? fila.map(_igCardPost).join('') : '<div class="ig-vazio">Nada na fila. Os posts chegam da pasta <b>_instagram\\fila</b> do Drive.</div>';
+  if (abaV === 'publicados') h += _igPublicadosHtml(pubs);
+  if (abaV === 'interacoes') h += _igInteracoesHtml();
   raiz.innerHTML = h;
 }
 function _igIrAba(k) { _igAba = k; _igRender(); }
+
+// ═══ SEMANA em colunas (pauta no piloto automático, 01/12/2026) ═══
+// Lê a pauta viva (instagram_pauta/atual, o assessor mantém) e os posts. Só olhar e aprovar — as MESMAS regras do
+// WhatsApp: o "aprovar dia" aprova os posts que ESTÃO NA TELA, na versão mostrada (refeito depois → fica para o OK).
+const _IG_DIA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const _IG_DIA_LONGO = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+function _igSP(ms) { const d = new Date(ms - 3 * 3600000); return { ymd: d.toISOString().slice(0, 10), dow: d.getUTCDay(), dia: d.getUTCDate(), mes: d.getUTCMonth() + 1, h: d.getUTCHours(), m: d.getUTCMinutes() }; }
+function _igHoraCurta(ms) { const x = _igSP(ms); return x.m ? `${x.h}h${String(x.m).padStart(2, '0')}` : `${x.h}h`; }
+function _igStatusDe(e) {
+  const p = e.p, it = e.it, est = it && it.piloto ? it.piloto.estado : null;
+  if (p) {
+    if (p.status === 'publicado') return ['publicado', '📢 publicado'];
+    if (p.status === 'processando') return ['aprovado', '⏳ saindo agora'];
+    if (p.status === 'aprovado') return ['aprovado', '✅ aprovado'];
+    if (p.status === 'aguardando_ok') return ['esperando', `👀 pronto · esperando OK${p.codigo ? ' · ' + p.codigo : ''}`];
+    if (p.status === 'erro') return ['falta', '⚠️ erro ao publicar'];
+  }
+  if (est === 'falta_gravar' || (it && it.situacao === 'falta_gravar')) return ['falta', '🎬 falta gravar'];
+  if (est === 'equipe') return ['', '📝 com a equipe (aviso)'];
+  if (est === 'produzindo' || (it && it.situacao === 'pedido_ao_editor')) return ['', '✂️ editando'];
+  return ['', '📝 planejado'];
+}
+function _igMiniHtml(p) {
+  const a = p && (p.arquivos || [])[0];
+  if (!a || !a.url) return '';
+  const ehVid = /^video\//.test(a.contentType || '') || /\.(mp4|mov)$/i.test(a.nome || '');
+  return ehVid ? `<video class="ig-mini" src="${_esc(a.url)}" muted playsinline preload="metadata" controls></video>`
+    : `<img class="ig-mini" src="${_esc(a.url)}" alt="" loading="lazy">`;
+}
+function _igSemanaDias() {
+  const agora = Date.now();
+  const dias = [];
+  for (let k = 0; k < 7; k++) dias.push(_igSP(agora + k * 86400000).ymd);
+  const itens = (_igPauta && Array.isArray(_igPauta.itens)) ? _igPauta.itens.filter(it => it && Number(it.quandoMs)) : [];
+  const porId = new Map(_igPosts.map(p => [p._id, p]));
+  const porCod = new Map(_igPosts.filter(p => p.codigo).map(p => [p.codigo, p]));
+  const usados = new Set();
+  return dias.map(ymd => {
+    const ent = [];
+    for (const it of itens) {
+      if (_igSP(it.quandoMs).ymd !== ymd) continue;
+      let p = (it.postId && porId.get(it.postId)) || (it.codigo && porCod.get(it.codigo)) || null;
+      if (p) usados.add(p._id);
+      if (p && p.status === 'recusado') p = null;
+      ent.push({ ms: Number(it.quandoMs), it, p });
+    }
+    for (const p of _igPosts) {
+      const ms = _igMs(p.agendarPara);
+      if (usados.has(p._id) || !ms || _igSP(ms).ymd !== ymd || !['aguardando_ok', 'aprovado', 'processando', 'publicado', 'erro'].includes(p.status)) continue;
+      ent.push({ ms, it: null, p });
+    }
+    ent.sort((a, b) => a.ms - b.ms);
+    const temaIt = itens.find(it => _igSP(it.quandoMs).ymd === ymd && it.rotuloDia && !/^dia\b/i.test(it.rotuloDia));
+    return { ymd, ent, tema: temaIt ? temaIt.rotuloDia : '' };
+  });
+}
+function _igSemanaHtml() {
+  const cols = _igSemanaDias();
+  const hoje = _igSP(Date.now()).ymd;
+  _igSemAlvo = {};
+  let h = '<div class="ig-aviso" style="margin-bottom:10px">A pauta da semana: cada dia com o que sai, o que espera OK e o que falta gravar. <b>✓ Aprovar dia</b> aprova os posts prontos que estão na tela (o mesmo que responder <b>OK quinta</b> no WhatsApp).</div>';
+  h += '<div class="ig-semana">';
+  for (const c of cols) {
+    const ms = Date.parse(c.ymd + 'T15:00:00Z');
+    const x = _igSP(ms);
+    const esperando = c.ent.filter(e => e.p && e.p.status === 'aguardando_ok');
+    _igSemAlvo[c.ymd] = esperando.map(e => ({ id: e.p._id, versao: e.p.versao || 1 }));
+    h += `<div class="ig-dia${c.ymd === hoje ? ' hoje' : ''}"><div class="ig-dia-tit">${c.ymd === hoje ? 'Hoje · ' : ''}${_IG_DIA[x.dow]} ${String(x.dia).padStart(2, '0')}/${String(x.mes).padStart(2, '0')}</div>`;
+    if (c.tema) h += `<div class="ig-dia-tema">${_esc(c.tema)}</div>`;
+    if (!c.ent.length) h += '<div class="ig-it-o">Nada na pauta.</div>';
+    for (const e of c.ent) {
+      const [cls, rot] = _igStatusDe(e);
+      const tipo = _IG_TIPO[(e.it && e.it.tipo) || (e.p && e.p.tipo)] || 'Post';
+      const oque = e.it ? String(e.it.oque || '') : String((e.p && e.p.editor && e.p.editor.produto) || (e.p && e.p.legenda) || '').split('\n')[0];
+      h += `<div class="ig-it"><div class="ig-it-h"><span>${_igHoraCurta(e.ms)} · ${tipo}</span>${e.it && e.it.n ? `<span style="color:var(--text2)">${_esc(String(e.it.n))}</span>` : ''}</div>`
+        + `<div class="ig-it-o">${_esc(oque.slice(0, 120))}</div>`
+        + _igMiniHtml(e.p)
+        + `<div><span class="ig-sst ${cls}">${_esc(rot)}</span></div>`
+        + (cls === 'falta' && e.it && e.it.piloto && e.it.piloto.pedido ? `<div class="ig-it-o">${_esc(e.it.piloto.pedido)}</div>` : '')
+        + '</div>';
+    }
+    if (esperando.length) {
+      if (_igSemConf === c.ymd) {
+        h += `<div class="ig-dia-conf">Aprovar ${esperando.length === 1 ? 'o post' : `os ${esperando.length} posts`} de ${_IG_DIA_LONGO[x.dow]} que estão aqui? ${_igCfg && _igCfg.publicarDeVerdade === true ? 'Eles saem no Instagram no horário marcado.' : '(Modo teste: vai só até o container.)'}`
+          + `<div class="ig-botoes"><button class="ig-btn ok" data-ymd="${c.ymd}" ${_igSemAprovando ? 'disabled' : ''} onclick="_igAprovarDia(this.dataset.ymd)">Sim, aprovar</button><button class="ig-btn" onclick="_igSemCancelar()">Cancelar</button></div></div>`;
+      } else h += `<button class="ig-btn ok" data-ymd="${c.ymd}" onclick="_igSemPedir(this.dataset.ymd)">✓ Aprovar dia (${esperando.length})</button>`;
+    }
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+function _igSemPedir(ymd) { _igSemConf = ymd; _igRender(); }
+function _igSemCancelar() { _igSemConf = null; _igRender(); }
+// Aprova, um por um, os posts que o dia MOSTROU — só se ainda estiverem esperando OK e na mesma versão.
+async function _igAprovarDia(ymd) {
+  if (_igSemAprovando) return;
+  const alvo = (_igSemAlvo[ymd] || []).slice();
+  _igSemAprovando = true;
+  let ok = 0, mudou = 0, ja = 0, falhou = 0;
+  for (const a of alvo) {
+    try {
+      const ref = db.doc(`clientes/${slug}/instagram_posts/${a.id}`);
+      const r = await db.runTransaction(async (tx) => {
+        const s = await tx.get(ref);
+        const d = (s.exists && s.data()) || {};
+        if (d.status !== 'aguardando_ok') return 'ja';
+        if ((d.versao || 1) !== a.versao) return 'mudou';
+        const dados = { status: 'aprovado', aprovado: true, aprovadoEm: firebase.firestore.FieldValue.serverTimestamp(), aprovadoPor: _igQuem() };
+        if (typeof d.legenda !== 'string') dados.legenda = '';
+        tx.update(ref, dados);
+        return 'ok';
+      });
+      if (r === 'ok') ok++; else if (r === 'mudou') mudou++; else ja++;
+    } catch (e) { console.error('[IG] aprovar dia', a.id, e); falhou++; }
+  }
+  _igSemAprovando = false; _igSemConf = null;
+  const partes = [];
+  if (ok) partes.push(`✓ ${ok === 1 ? '1 post aprovado' : `${ok} posts aprovados`} — saem no horário${_igCfg && _igCfg.publicarDeVerdade === true ? '' : ' (modo teste: só até o container)'}`);
+  if (mudou) partes.push(`${mudou} mudou depois que a tela abriu — confira e aprove de novo`);
+  if (ja && !ok) partes.push('já estava aprovado');
+  if (falhou) partes.push(`${falhou} não consegui aprovar`);
+  notify(partes.join(' · ') || 'Nada para aprovar.', falhou || mudou ? 'error' : 'success');
+  _igRender();
+}
 
 function _igMidiaHtml(p) {
   const arqs = p.arquivos || [];

@@ -26,8 +26,9 @@ for (let k = SRC.indexOf('{', escI); k < SRC.length; k++) { if (SRC[k] === '{') 
 function montar(slugAtual, features) {
   const els = {};
   const el = (id) => els[id] || (els[id] = { id, style: {}, innerHTML: '', textContent: '', value: '', checked: false, blur() {} });
-  const escritas = [], listeners = {};
+  const escritas = [], listeners = {}, docs = {};
   const docRef = (p) => ({
+    _p: p,
     onSnapshot(fn) { listeners[p] = fn; return () => {}; },
     update: async (dados) => { escritas.push(['update', p, dados]); },
     set: async (dados, o) => { escritas.push(['set', p, dados, o]); },
@@ -38,7 +39,8 @@ function montar(slugAtual, features) {
     console, Date, Number, JSON, Math, String, Object, Array, Set, Map, setTimeout, Intl,
     slug: slugAtual, _iaFeatures: features, location: { hash: '' },
     document: { getElementById: el, activeElement: null },
-    db: { collection: colRef, doc: docRef },
+    db: { collection: colRef, doc: docRef,
+      runTransaction: async (fn) => fn({ get: async (r) => ({ exists: !!docs[r._p], data: () => docs[r._p] }), update: (r, d) => { escritas.push(['tx.update', r._p, d]); } }) },
     firebase: {
       firestore: { Timestamp: { fromMillis: (ms) => ({ toMillis: () => ms, _ms: ms }) }, FieldValue: { serverTimestamp: () => '<ts>' } },
       auth: () => ({ currentUser: { email: 'fred@joey.app.br' } }),
@@ -49,7 +51,7 @@ function montar(slugAtual, features) {
   };
   vm.createContext(ctx);
   vm.runInContext(ESC + '\n' + BLOCO.replace(/^let |^const /gm, 'var '), ctx);
-  return { ctx, els, escritas, listeners, notas, el };
+  return { ctx, els, escritas, listeners, notas, el, docs };
 }
 const snapCol = (docs) => ({ docs: docs.map((x) => ({ id: x._id, data: () => { const { _id, ...r } = x; return r; } })), empty: !docs.length });
 const snapDoc = (d) => ({ exists: !!d, data: () => d });
@@ -58,7 +60,7 @@ const T = (ms) => ({ toMillis: () => ms });
 console.log('\n=== 1) Gate: só joey + config/features.instagramAuto ===');
 {
   const a = montar('joey', { instagramAuto: true }); a.ctx._igAplicarGate();
-  ok('joey com a flag → item do menu aparece e liga os listeners', a.els['nav-instagram'].style.display === '' && Object.keys(a.listeners).length === 5, Object.keys(a.listeners));
+  ok('joey com a flag → item do menu aparece e liga os listeners', a.els['nav-instagram'].style.display === '' && Object.keys(a.listeners).length === 6, Object.keys(a.listeners));
   const b = montar('joey', { instagramAuto: false }); b.ctx._igAplicarGate();
   ok('joey sem a flag → escondido, nenhum listener', b.els['nav-instagram'].style.display === 'none' && !Object.keys(b.listeners).length);
   const c = montar('clienteteste', { instagramAuto: true }); c.ctx._igAplicarGate();
@@ -163,6 +165,56 @@ console.log('\n=== 3) Aprovar / recusar gravam o que a regra do Firestore aceita
     ok('campo vazio → null', a.ctx._igDeLocal('') === null);
   }
 
+  console.log('\n=== 7) Semana em colunas (pauta no piloto automático) + aprovar dia ===');
+  {
+    const a = comDados();
+    ok('sem pauta → abre na Fila, como antes', /ig-aba on" data-aba="fila"/.test(a.els.igRaiz.innerHTML));
+    const DIA = 86400e3;
+    const em = (k, h, m = 0) => { const d = new Date(Date.now() - 3 * 3600e3 + k * DIA); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h + 3, m); };
+    const posts = [
+      { _id: 'q-reels', codigo: 'A1B2', tipo: 'REELS', status: 'aguardando_ok', aprovado: false, versao: 1, legenda: 'Bacon <b>Duplo</b>', agendarPara: T(em(1, 17, 30)), arquivos: [{ nome: 'v1.mp4', contentType: 'video/mp4', url: 'https://x/v1.mp4' }] },
+      { _id: 'q-story', codigo: 'C3D4', tipo: 'STORIES', status: 'aguardando_ok', aprovado: false, versao: 2, agendarPara: T(em(1, 18, 30)), arquivos: [{ nome: 'v1.jpg', contentType: 'image/jpeg', url: 'https://x/v1.jpg' }] },
+      { _id: 'q-ok', codigo: 'E5F6', tipo: 'STORIES', status: 'aprovado', aprovado: true, versao: 1, legenda: '', agendarPara: T(em(1, 20)), arquivos: [] },
+      { _id: 's-reels', codigo: 'G7H8', tipo: 'REELS', status: 'aguardando_ok', aprovado: false, versao: 1, legenda: 'sexta', agendarPara: T(em(2, 17, 30)), arquivos: [] },
+    ];
+    a.listeners['clientes/joey/instagram_posts'](snapCol(posts));
+    a.listeners['clientes/joey/instagram_pauta/atual'](snapDoc({ itens: [
+      { n: 5, id: 'i5', quandoMs: em(1, 17, 30), rotuloDia: 'Quinta do <Duplo>', tipo: 'REELS', oque: 'Bacon Duplo', postId: 'q-reels', codigo: 'A1B2', situacao: 'pedido_ao_editor' },
+      { n: 6, id: 'i6', quandoMs: em(1, 18, 30), rotuloDia: 'Quinta do <Duplo>', tipo: 'STORIES', oque: 'tô aberto', postId: 'q-story', codigo: 'C3D4' },
+      { n: 7, id: 'i7', quandoMs: em(1, 20), tipo: 'STORIES', oque: 'Crispy Duplo', postId: 'q-ok', codigo: 'E5F6' },
+      { n: 9, id: 'i9', quandoMs: em(1, 21), tipo: 'STORIES', oque: 'bastidor', situacao: 'falta_gravar', piloto: { estado: 'falta_gravar', pedido: 'até qua 16h: 10 s <da> broiler' } },
+      { n: 8, id: 'i8', quandoMs: em(2, 17, 30), tipo: 'REELS', oque: 'Fritas', postId: 's-reels', codigo: 'G7H8' },
+    ] }));
+    const h = a.els.igRaiz.innerHTML;
+    ok('com pauta → abre na Semana', /ig-aba on" data-aba="semana"/.test(h));
+    ok('7 colunas, hoje marcado', (h.match(/class="ig-dia( hoje)?"/g) || []).length === 7 && h.includes('class="ig-dia hoje"'));
+    ok('tema do dia escapado', h.includes('Quinta do &lt;Duplo&gt;') && !h.includes('Quinta do <Duplo>'));
+    ok('status: esperando OK (com código), aprovado, falta gravar com o pedido', h.includes('👀 pronto · esperando OK · A1B2') && h.includes('✅ aprovado') && h.includes('🎬 falta gravar') && h.includes('até qua 16h: 10 s &lt;da&gt; broiler'));
+    ok('miniatura do vídeo e da foto', h.includes('<video class="ig-mini" src="https://x/v1.mp4"') && h.includes('<img class="ig-mini" src="https://x/v1.jpg"'));
+    ok('botão "Aprovar dia (2)" na quinta e "(1)" na sexta', h.includes('✓ Aprovar dia (2)') && h.includes('✓ Aprovar dia (1)'));
+    const ymdQui = new Date(em(1, 12) - 3 * 3600e3).toISOString().slice(0, 10);
+    a.ctx._igSemPedir(ymdQui);
+    ok('pede confirmação na tela (sem confirm())', a.els.igRaiz.innerHTML.includes('Aprovar os 2 posts de') && a.els.igRaiz.innerHTML.includes('Sim, aprovar'));
+    // o story foi refeito (versão 3) depois que a tela abriu → não aprova; o reels sim
+    a.docs['clientes/joey/instagram_posts/q-reels'] = { ...posts[0] };
+    a.docs['clientes/joey/instagram_posts/q-story'] = { ...posts[1], versao: 3 };
+    return a.ctx._igAprovarDia(ymdQui).then(() => {
+      const tx = a.escritas.filter((e) => e[0] === 'tx.update');
+      ok('aprova só os da quinta mostrados, na versão mostrada (o refeito fica)', tx.length === 1 && tx[0][1] === 'clientes/joey/instagram_posts/q-reels', tx);
+      ok('…status aprovado JUNTO com aprovado:true (a regra exige)', tx[0] && tx[0][2].status === 'aprovado' && tx[0][2].aprovado === true && tx[0][2].aprovadoPor === 'fred@joey.app.br');
+      ok('…a sexta não foi tocada', !a.escritas.some((e) => String(e[1]).endsWith('/s-reels')));
+      ok('…avisa o que mudou', a.notas.some(([t, m]) => /1 post aprovado/.test(m) && /1 mudou depois/.test(m)), a.notas);
+      // story sem legenda: a regra exige legenda string → vai '' junto
+      a.docs['clientes/joey/instagram_posts/s-reels'] = { status: 'aguardando_ok', versao: 1 };
+      const ymdSex = new Date(em(2, 12) - 3 * 3600e3).toISOString().slice(0, 10);
+      return a.ctx._igAprovarDia(ymdSex).then(() => {
+        const t2 = a.escritas.filter((e) => e[0] === 'tx.update' && e[1].endsWith('/s-reels'));
+        ok('post sem legenda → aprova com legenda "" (a regra do Firestore exige string)', t2.length === 1 && t2[0][2].legenda === '');
+        console.log(`\n${total - falhas}/${total} passaram`);
+        process.exit(falhas ? 1 : 0);
+      });
+    });
+  }
   console.log(`\n${total - falhas}/${total} passaram`);
   process.exit(falhas ? 1 : 0);
 })();
