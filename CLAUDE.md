@@ -51,6 +51,31 @@ certo** (para o Fred, `sistema-joey`).
 arquivo DESTE repositório. O `gestao-joey.html` do legado parou em 06/10/2026: subir de lá faria o
 site do Fred voltar um mês (sem a aba RH, a embalagem do insumo e a correção da Análise).
 
+## ⚠️ A aba 📸 Instagram SUMIU do ar — achado em 01/12/2026; pacote pronto para voltar (+ sub-aba Semana)
+
+A aba Instagram foi publicada em 28/11/2026 00:25 (branch `feat/instagram-auto`, `62119dd`, só local). Em 01/12 o
+`painel.html` dos 4 sites estava com sha256 `47ec59e1…` e **zero** menções a "instagram": é o `0d0e316` + a "Comanda
+única" (`57c6c63`) — um deploy posterior foi montado em cima da base ANTIGA (`0d0e316`) e apagou a aba sem querer.
+O resto do site no ar é igual ao `62119dd` (conferido arquivo por arquivo). As "Etiquetas de validade" (`6f3b995`,
+só no `feat/99food`) **não** estão no ar.
+
+- Branch **`feat/instagram-semana`** (no origin; worktree `C:\Users\PC\wt\saas-pauta`) = `62119dd` + Comanda única
+  (`d06f18f`) + **sub-aba Semana** (`ad58f6c`): colunas por dia lendo `clientes/joey/instagram_pauta/atual` (o assessor
+  mantém — pauta no piloto automático, CLAUDE.md do joey-secretário) + os posts; status por item (👀 pronto · esperando
+  OK / ✅ aprovado / 📢 publicado / 🎬 falta gravar com o pedido / ✂️ editando / 📝 com a equipe), miniatura e
+  **"✓ Aprovar dia"** com confirmação NA tela: aprova só os posts `aguardando_ok` que o dia MOSTROU, na versão mostrada
+  (transação confere `status` e `versao`; refeito depois → "mudou depois que a tela abriu"), com os mesmos campos do
+  `_igAprovar` (+ `legenda:''` se faltar — a regra do Firestore exige string). Abre na Semana quando há pauta; sem
+  pauta, na Fila como antes. Sem mudança de regras do Firestore (`instagram_pauta` cai na regra genérica de equipe).
+  Testes: `node test/instagram-aba.test.js` (44) e `npm test` (26).
+- **Pacote**: `C:\Users\PC\wt\deploy-pauta-auto\site` (exportado do `ad58f6c` em **LF** — `core.autocrlf=false`; o
+  `entregador.html` vai com os bytes do ar, que diferem do git só no CR) + `Abstante-Regular.ttf`. A pasta `saas\` ao
+  lado é uma exportação em CRLF **descartada** — não use. Publicar: `publicar-painel.ps1` (o Fred roda com `!`;
+  `-SoConferir` faz só as travas): horário, painel no ar = `47ec59e1…` ou já o novo, e
+  `ferramentas\conferir_site.py` confere os 31 arquivos servidos nos 4 sites — só o `painel.html` pode diferir.
+- **Lição**: antes de montar pacote de deploy, compare o pacote inteiro com o AR (não com o git) — foi assim que a
+  perda da aba apareceu.
+
 ## Cardápio em formato feed — PRINCIPAL do Joey desde 11/11/2026 (23h30)
 
 **No ar:** `hamburgueriajoey.com.br/` (site `pedidos-joey`) serve o `novo.html`. O cardápio antigo
