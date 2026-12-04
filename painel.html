@@ -5647,8 +5647,15 @@ async function validarCodigo99(id) {
   _ifoodEmAndamento.add(id);
   renderKanban();
   try {
-    await _99Chamar(p, 'codigo-entrega', { corpo: { codigo } });
+    const r = await _99Chamar(p, 'codigo-entrega', { corpo: { codigo } });
     delete _ifoodCod.valor[id];
+    // Aceito = a 99 já concluiu (Completed) e o serviço gravou finalizado + entregueEm. Quem validou foi a equipe, aqui:
+    // o card sai do quadro como no "✓ Finalizar pedido" (_arquivarPedido) — antes ficava em "Entregues hoje" pedindo o
+    // Finalizar. SEM chamar 'entregue' (delivered): a 99 já concluiu. O orderFinish que chega depois só registra (o
+    // status não volta e o serviço não mexe em 'arquivado'). Validado pelo app do motoboy: segue como entrega do motoboy
+    // (verde em "Entregues hoje" até o Finalizar, que também não chama a 99 — o status já é 'finalizado').
+    const atual = pedidos.find(x => x.id === id) || p;
+    if (r.concluido !== false && atual.status !== 'cancelado') _arquivarPedido(id);
     notify(`✅ 99Food confirmou a entrega do pedido ${id} — concluído`);
   } catch (e) {
     _ifoodCod.erro[id] = e.message;

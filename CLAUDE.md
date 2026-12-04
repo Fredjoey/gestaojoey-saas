@@ -391,7 +391,10 @@ Publicar ANTES de ligar as flags (o app do motoboy antigo mostraria "Dinheiro ·
   do cliente → faixa `#food99SolFaixa` + modal `#food99SolModal` (aceitar/recusar com motivo da lista); comanda própria
   `gerarHtmlComanda99` (pedido com entregador da 99 sai sem CPF). Sem WhatsApp, troca de pagamento, editar ou
   "pedir novamente" em pedido de plataforma. Finalizar/arquivar pedido de entrega própria ainda em "entregue" avisa a 99
-  antes (`_99EntregueEArquivar`). Auto-aceitar: o do painel PULA a 99 (quem confirma é o serviço, com o mesmo toggle).
+  antes (`_99EntregueEArquivar`). **Código de entrega aceito NO PAINEL** (`validarCodigo99`) arquiva o card como o Finalizar
+  (`_arquivarPedido`, sem chamar `entregue` — a 99 já concluiu; 04/12/2026, antes ficava em "Entregues hoje");
+  validado pelo app do motoboy fica verde em "Entregues hoje" até o Finalizar (`test/99food-codigo-arquiva.test.js`).
+  Auto-aceitar: o do painel PULA a 99 (quem confirma é o serviço, com o mesmo toggle).
 - **Loja na 99** (`#food99LojaItem` + `#food99LojaModal`, `config/food99Comando`): abrir, fechar, pausar 10/20/30 min ou até
   o fim do dia (com motivo), modo ocupado, enviar horários do Gestão — a 99 aceita 1 mudança por minuto (o modal mostra "vai
   à 99 em X s"; comando novo substitui o da fila).
