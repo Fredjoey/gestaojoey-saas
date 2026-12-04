@@ -75,6 +75,15 @@ só no `feat/99food`) **não** estão no ar.
   `ferramentas\conferir_site.py` confere os 31 arquivos servidos nos 4 sites — só o `painel.html` pode diferir.
 - **Lição**: antes de montar pacote de deploy, compare o pacote inteiro com o AR (não com o git) — foi assim que a
   perda da aba apareceu.
+- ⚠️ **04/12/2026 ~12:05: o painel no ar MUDOU** — agora é `01a28656…` = o `47ec59e1…` + só a correção da 99 `f478f65`
+  (código de entrega aceito arquiva o card). Sem Etiquetas e sem Instagram. Pacote `C:\Users\PC\wt\deploy-99food-codigo`
+  (mesmas travas + versão no ar de cada site + `-Voltar`), publicado pelo Fred nos 4 sites e conferido por sha nos 7
+  endereços. Antes: pedidos-joey `fd59db1f409538aa`, pedidos-joey-painel `d1f46a3075a1f03b`, gestaojoey-painel
+  `47d855c252174b80`, sistema-joey `e8ef9f3a079cfd38`. Depois: `b0df1d39e20281a3`, `514a6d7cdacbca54`, `7482dafe01a8cedc`,
+  `97ebde60a9d7c995`. **O pacote do Instagram acima agora PARA na trava** (espera `47ec59e1…`): refazer em cima do
+  `feat/instagram-semana` + `git cherry-pick f478f65` (simulado: sem conflito), senão a correção some do ar.
+- Versão no ar de um site (só leitura): `firebase hosting:channel:list --site <site> --project <projeto> --json` →
+  `release.version.name` do canal `live`. Hora local: `Get-Date` do PowerShell (o `TZ=` do Git Bash dá UTC aqui).
 
 ## Cardápio em formato feed — PRINCIPAL do Joey desde 11/11/2026 (23h30)
 
