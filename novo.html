@@ -1,0 +1,3386 @@
+﻿<!DOCTYPE html>
+<!-- GERADO por scripts/gerar-novo.js a partir do cardapio.html — não editar à mão -->
+<html lang="pt-BR">
+<head>
+<style>html{background:#0f0f0f} html.splash-on{background:#F5F5F5}</style>
+<script>if(!sessionStorage.getItem('splashShown')){sessionStorage.setItem('splashShown','1');document.documentElement.classList.add('splash-on');}</script>
+<meta charset="UTF-8">
+<style>#splash{display:none;position:fixed;inset:0;z-index:99999;background:#F5F5F5;overflow:hidden}.splash-on #splash{display:block}</style>
+<meta name="facebook-domain-verification" content="o9pd15rgn40a8rvv117so7mz0flib7" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Joey</title>
+<meta property="og:title" content="Joey">
+<meta property="og:description" content="Faça seu pedido online 🍔">
+<meta property="og:image" content="https://pedidos-joey.web.app/joey_dog_refined.png">
+<meta property="og:url" content="https://hamburgueriajoey.com.br">
+<meta property="og:type" content="website">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+@import url('https://fonts.cdnfonts.com/css/abstante');
+*{box-sizing:border-box;margin:0;padding:0}
+input,textarea,select{font-size:16px}
+:root{
+  --bg:#0f0f0f;
+  --bg2:#1a1a1a;
+  --bg3:#222;
+  --card:#1e1e1e;
+  --border:#2e2e2e;
+  --orange:#ff6b35;
+  --orange2:#ff8c5a;
+  --cream:#f5f0e8;
+  --text:#f0ede8;
+  --text2:#999;
+  --text3:#555;
+  --success:#2ecc71;
+  --radius:16px;
+}
+html{scroll-behavior:smooth}
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+  padding-bottom:68px;
+}
+
+/* HERO */
+.hero{
+  position:relative;
+  isolation:isolate;
+  background:url('/joey_header.jpg') center 45% / 120% auto no-repeat;
+  padding:3.5rem 1.5rem 2rem;
+  text-align:center;
+  border-bottom:1px solid var(--border);
+  overflow:hidden;
+}
+.hero::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(to bottom,rgba(6,3,1,.58) 0%,rgba(4,2,0,.82) 100%);
+  pointer-events:none;
+  z-index:0;
+}
+.hero-logo{
+  position:relative;z-index:1;
+  font-family:'Abstante',sans-serif;
+  font-size:clamp(3.5rem,12vw,6.5rem);
+  font-weight:900;
+  color:#fff;
+  letter-spacing:-1px;
+  line-height:1;
+  margin-bottom:1.5rem;
+  text-shadow:0 2px 20px rgba(0,0,0,.9),0 0 40px rgba(255,107,53,.35);
+  animation: neonWhite 2.5s ease-in-out infinite alternate;
+}
+.hero-sub{display:none}
+.hero-info{
+  position:relative;z-index:1;
+  display:flex;align-items:center;justify-content:center;
+  gap:8px;flex-wrap:wrap;
+  font-size:12px;color:rgba(255,255,255,.75);
+  margin-bottom:1rem;
+}
+.hero-info-sep{color:rgba(255,255,255,.35);margin:0 2px}
+.hero-badge{
+  position:relative;z-index:1;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  background:rgba(255,107,53,0.15);
+  border:1px solid rgba(255,107,53,0.4);
+  border-radius:999px;
+  padding:6px 14px;
+  font-size:12px;
+  color:#ff9d6f;
+}
+.dot-pulse{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--success);
+  animation:pulse 1.5s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+
+/* CARRINHO FLUTUANTE — substituído pelo bottom nav */
+.cart-btn{display:none!important}
+.cart-count{display:none}
+
+/* BOTTOM NAV */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;
+  height:60px;
+  background:#1a1d24;
+  border-top:1px solid rgba(255,255,255,0.07);
+  display:flex;align-items:stretch;
+  z-index:200;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+.bnav-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;background:none;border:none;cursor:pointer;
+  color:rgba(255,255,255,0.35);
+  font-family:'DM Sans',sans-serif;
+  transition:color .15s;
+  position:relative;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+.bnav-btn:active{color:#ff6b35}
+.bnav-btn.active{color:#ff6b35}
+.bnav-icon{font-size:22px;line-height:1}
+.bnav-label{font-size:10px;font-weight:500;letter-spacing:.3px}
+.bnav-badge{
+  position:absolute;top:7px;left:calc(50% + 5px);
+  background:#ff6b35;color:#fff;
+  border-radius:999px;padding:1px 5px;
+  font-size:9px;font-weight:700;line-height:1.5;
+  min-width:16px;text-align:center;
+  display:none;
+  border:2px solid #1a1d24;
+}
+.bnav-badge.show{display:block}
+
+/* PEÇA DE NOVO */
+#pecaDeNovo{display:none;padding:1.1rem 0 0;border-bottom:1px solid var(--border)}
+.reorder-title{font-size:12px;font-weight:600;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;padding:0 1.5rem;margin-bottom:10px}
+.reorder-list{display:flex;gap:10px;overflow-x:auto;padding:0 1.5rem 12px;scrollbar-width:none}
+.reorder-list::-webkit-scrollbar{display:none}
+.reorder-card{
+  flex-shrink:0;width:100px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:10px 8px 8px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  position:relative;transition:border-color .2s;
+}
+.reorder-card:active{border-color:var(--orange)}
+.reorder-img{
+  width:46px;height:46px;border-radius:8px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--bg3);font-size:22px;flex-shrink:0;
+}
+.reorder-img img{width:100%;height:100%;object-fit:cover}
+.reorder-name{
+  font-size:11px;font-weight:500;color:var(--text);
+  text-align:center;line-height:1.3;width:100%;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.reorder-price{font-size:11px;color:var(--orange);font-weight:600}
+.reorder-add{
+  position:absolute;top:5px;right:5px;
+  width:20px;height:20px;border-radius:50%;
+  background:var(--orange);border:none;color:#fff;
+  font-size:15px;line-height:1;cursor:pointer;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* CATEGORIAS */
+.cat-nav{
+  display:flex;gap:8px;
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+  padding:1.25rem 1.5rem;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  scrollbar-width:none;
+  position:-webkit-sticky;position:sticky;top:0;z-index:50;
+}
+.cat-nav::-webkit-scrollbar{display:none}
+.cat-pill{
+  flex-shrink:0;
+  padding:8px 18px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background:transparent;
+  color:var(--text2);
+  font-size:13px;font-weight:500;
+  font-family:'DM Sans',sans-serif;
+  cursor:pointer;
+  transition:all 0.2s;
+  white-space:nowrap;
+}
+.cat-pill:hover{border-color:var(--orange);color:var(--text)}
+.cat-pill.active{background:var(--orange);border-color:var(--orange);color:#fff}
+
+/* SEÇÃO */
+.section{padding:2rem 1.5rem}
+.section-title{
+  font-family:'Playfair Display',serif;
+  font-size:1.6rem;font-weight:700;
+  color:var(--cream);
+  margin-bottom:1.25rem;
+  display:flex;align-items:center;gap:10px;
+}
+.section-title span{font-size:1.4rem}
+
+/* GRID DE PRODUTOS — 2 colunas */
+.products-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+/* CARD DE PRODUTO */
+.product-row{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  display:flex;flex-direction:column;
+}
+.product-row-img{
+  width:100%;height:110px;
+  border-radius:0;
+  background:var(--bg3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:2.2rem;flex-shrink:0;overflow:hidden;
+}
+.product-row-img img{width:100%;height:100%;object-fit:cover;border-radius:0}
+.product-row-info{flex:1;min-width:0;padding:8px 10px 10px}
+.product-row-name{
+  font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;
+}
+.product-row-desc{
+  font-size:11px;color:var(--text2);line-height:1.35;margin-bottom:5px;
+  display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
+}
+.product-row-price{font-size:13px;font-weight:700;color:var(--orange)}
+
+/* CARD DE DESTAQUE */
+.destaque-card{
+  background:var(--card);
+  border:1px solid rgba(255,107,53,0.25);
+  border-radius:16px;overflow:hidden;
+  cursor:pointer;transition:border-color .2s;
+}
+.destaque-card:active{border-color:var(--orange)}
+.destaque-img{
+  width:100%;height:110px;
+  background:var(--bg3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:3rem;overflow:hidden;position:relative;
+}
+.destaque-img img{width:100%;height:100%;object-fit:cover;display:block}
+.destaque-tag{
+  position:absolute;top:8px;left:8px;
+  background:var(--orange);color:#fff;
+  font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;
+  padding:3px 8px;border-radius:999px;
+}
+.destaque-body{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:10px}
+.destaque-info{flex:1;min-width:0}
+.destaque-nome{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.destaque-desc{font-size:11px;color:var(--text2);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.destaque-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
+.destaque-preco{font-family:'Playfair Display',serif;font-size:1.1rem;font-weight:700;color:var(--orange)}
+.destaque-btn{
+  width:30px;height:30px;border-radius:50%;
+  background:var(--orange);border:none;color:#fff;font-size:18px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+
+/* EMPTY STATE */
+.empty-cat{
+  text-align:center;padding:3rem;
+  color:var(--text3);
+}
+
+/* === OVERLAY / MODAL === */
+.overlay{
+  display:none;position:fixed;
+  top:0;left:0;right:0;bottom:0;
+  inset:0;background:rgba(0,0,0,0.85);
+  z-index:200;
+  align-items:flex-end;
+  justify-content:center;
+}
+.overlay.show{display:flex;animation:fadeIn 0.2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.sheet{
+  background:var(--bg2);
+  border-radius:24px 24px 0 0;
+  width:100%;max-width:600px;
+  max-height:90vh;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  padding:1.5rem;
+  animation:slideUp 0.3s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+
+/* produto modal — centrado, não bottom-sheet */
+#productOverlay{align-items:center;padding:0 1rem}
+#productSheet{
+  border-radius:20px;
+  max-height:85vh;
+  max-width:480px;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  padding:0;
+  animation:scaleIn .2s ease;
+}
+@keyframes scaleIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+#productContent{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:1.25rem 1.5rem .5rem}
+#productFooter{
+  /* respiro embaixo do botão "Confirmar pedido" p/ não encostar na bottom-nav (60px) + safe-area do iPhone */
+  padding:.75rem 1.5rem calc(76px + env(safe-area-inset-bottom, 0px));
+  border-top:1px solid var(--border);
+  background:var(--bg2);
+  flex-shrink:0;
+}
+
+/* carrinho, histórico e perfil da loja centralizados */
+#cartOverlay,#histOverlay,#infoOverlay{align-items:center;padding:0 1rem}
+#cartSheet,#histSheet,#infoSheet{border-radius:20px;max-height:85vh;max-width:480px}
+
+.sheet-handle{
+  width:40px;height:4px;border-radius:2px;
+  background:var(--border);
+  margin:0 auto 1.5rem;
+}
+.sheet-title{
+  font-family:'Playfair Display',serif;
+  font-size:1.4rem;font-weight:700;
+  color:var(--cream);margin-bottom:1.25rem;
+}
+
+/* CARRINHO */
+.cart-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.cart-item-name{flex:1;font-size:14px;font-weight:500}
+.cart-item-price{font-size:14px;color:var(--orange);font-weight:600;min-width:70px;text-align:right}
+.qty-ctrl{
+  display:flex;align-items:center;gap:8px;
+}
+.qty-btn{
+  width:28px;height:28px;border-radius:50%;
+  background:var(--bg3);border:1px solid var(--border);
+  color:var(--text);font-size:16px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-family:'DM Sans',sans-serif;
+  transition:all 0.15s;
+}
+.qty-btn:hover{background:var(--orange);border-color:var(--orange)}
+.qty-num{font-size:14px;font-weight:600;min-width:20px;text-align:center}
+
+.cart-total{
+  display:flex;justify-content:space-between;
+  align-items:center;
+  padding:1rem 0;
+  font-size:16px;font-weight:600;
+}
+.cart-total span:last-child{
+  font-family:'Playfair Display',serif;
+  font-size:1.4rem;color:var(--orange);
+}
+
+/* FORMULÁRIO */
+.form-section{margin-bottom:1.5rem}
+.form-label{
+  font-size:11px;font-weight:600;
+  color:var(--text3);
+  text-transform:uppercase;letter-spacing:0.8px;
+  display:block;margin-bottom:6px;
+}
+.form-input{
+  width:100%;padding:12px 14px;
+  background:var(--bg3);
+  border:1px solid var(--border);
+  border-radius:10px;
+  color:var(--text);font-size:16px;
+  font-family:'DM Sans',sans-serif;
+  transition:border-color 0.2s;
+}
+.form-input:focus{outline:none;border-color:var(--orange)}
+.form-input::placeholder{color:var(--text3)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-group{margin-bottom:10px}
+
+/* PAGAMENTO */
+.payment-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;
+  margin-bottom:1rem;
+}
+.payment-option{
+  border:1px solid var(--border);border-radius:10px;
+  padding:12px;cursor:pointer;
+  text-align:center;
+  transition:all 0.2s;
+  background:var(--bg3);
+}
+.payment-option:hover{border-color:var(--orange)}
+.payment-option.selected{border-color:var(--orange);background:rgba(255,107,53,0.1)}
+.payment-option .pay-icon{font-size:1.5rem;display:block;margin-bottom:4px}
+.payment-option .pay-name{font-size:12px;font-weight:600;color:var(--text)}
+
+/* ENTREGA */
+.delivery-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+  margin-bottom:1rem;
+}
+.delivery-option{
+  border:1px solid var(--border);border-radius:10px;
+  padding:12px;cursor:pointer;
+  text-align:center;
+  transition:all 0.2s;
+  background:var(--bg3);
+}
+.delivery-option:hover{border-color:var(--orange)}
+.delivery-option.selected{border-color:var(--orange);background:rgba(255,107,53,0.1)}
+.delivery-option .del-icon{font-size:1.5rem;display:block;margin-bottom:4px}
+.delivery-option .del-name{font-size:12px;font-weight:600;color:var(--text)}
+
+/* TROCO */
+.troco-box{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;padding:12px;margin-top:8px;
+  display:none;
+}
+.troco-box.visible{display:block}
+
+/* BOTÃO PRINCIPAL */
+.btn-main{
+  width:100%;padding:16px;
+  background:var(--orange);
+  color:#fff;border:none;border-radius:12px;
+  font-size:16px;font-weight:600;
+  font-family:'DM Sans',sans-serif;
+  cursor:pointer;
+  transition:all 0.2s;
+  margin-top:8px;
+}
+.btn-main:hover{background:#e55a27}
+.btn-main:disabled{background:var(--text3);cursor:not-allowed}
+.btn-secondary{
+  width:100%;padding:14px;
+  background:transparent;
+  color:var(--text2);border:1px solid var(--border);
+  border-radius:12px;font-size:14px;font-weight:500;
+  font-family:'DM Sans',sans-serif;cursor:pointer;
+  transition:all 0.2s;margin-top:8px;
+}
+.btn-secondary:hover{border-color:var(--orange);color:var(--text)}
+
+/* SUCESSO */
+.success-screen{
+  text-align:center;padding:2rem 1rem;
+}
+.success-icon{font-size:4rem;margin-bottom:1rem;display:block;animation:pop 0.4s ease}
+@keyframes pop{0%{transform:scale(0)}80%{transform:scale(1.15)}100%{transform:scale(1)}}
+.success-title{
+  font-family:'Playfair Display',serif;
+  font-size:1.8rem;color:var(--success);margin-bottom:8px;
+}
+.success-sub{color:var(--text2);font-size:14px;line-height:1.6}
+.order-code{
+  display:inline-block;
+  background:rgba(46,204,113,0.1);
+  border:1px solid rgba(46,204,113,0.3);
+  border-radius:10px;padding:10px 20px;
+  font-family:monospace;font-size:1.3rem;
+  color:var(--success);margin:1rem 0;
+  letter-spacing:3px;
+}
+
+/* STEPS */
+.steps{
+  display:flex;align-items:center;gap:4px;
+  margin-bottom:1.5rem;
+}
+.step{
+  flex:1;height:3px;border-radius:2px;
+  background:var(--border);
+  transition:background 0.3s;
+}
+.step.done{background:var(--orange)}
+.step-label{
+  font-size:12px;color:var(--text3);
+  margin-bottom:8px;
+  text-align:center;
+}
+
+/* INFO BOX */
+/* "Usar minha localização" — em DESTAQUE de propósito: convida sem travar (quem não toca pede normal). */
+.gps-box{margin:2px 0 14px;padding:12px;border-radius:12px;background:rgba(255,107,53,0.1);border:1.5px solid var(--orange)}
+.gps-btn{width:100%;padding:13px 12px;background:var(--orange);color:#fff;border:none;border-radius:10px;
+  font-size:15px;font-weight:700;font-family:'DM Sans',sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(255,107,53,.35)}
+.gps-btn:disabled{opacity:.7;cursor:default}
+.gps-sub{font-size:12px;color:var(--text2);margin-top:7px;text-align:center;line-height:1.4}
+.gps-ok{color:#22c55e;font-weight:700}
+.info-note{
+  background:rgba(255,107,53,0.08);
+  border:1px solid rgba(255,107,53,0.2);
+  border-radius:10px;padding:10px 14px;
+  font-size:12px;color:var(--orange2);
+  margin-bottom:1rem;
+  display:flex;gap:8px;align-items:flex-start;
+}
+
+/* PRODUTO MODAL */
+.prod-modal-img{
+  width:100%;height:200px;
+  object-fit:cover;border-radius:12px;
+  background:var(--bg3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:4rem;margin-bottom:1rem;overflow:hidden;
+}
+.prod-modal-img img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+.prod-modal-name{
+  font-family:'Playfair Display',serif;
+  font-size:1.5rem;font-weight:700;color:var(--cream);margin-bottom:6px;
+}
+.prod-modal-desc{color:var(--text2);font-size:14px;line-height:1.6;margin-bottom:1rem}
+.prod-modal-price{
+  font-family:'Playfair Display',serif;
+  font-size:2rem;color:var(--orange);font-weight:700;margin-bottom:1.5rem;
+}
+.qty-big{
+  display:flex;align-items:center;gap:16px;
+  justify-content:center;margin-bottom:1.5rem;
+}
+.qty-big .qty-btn{width:42px;height:42px;font-size:20px}
+.qty-big .qty-num{font-size:1.4rem;font-weight:700;min-width:40px;text-align:center}
+
+/* ADICIONAIS */
+.adicionais-section{margin-bottom:1.25rem}
+.adicionais-title{font-size:12px;font-weight:600;color:var(--text2);letter-spacing:.5px;text-transform:uppercase;margin-bottom:10px}
+/* GRUPOS DE OPÇÕES (monte sua marmita) */
+.grupo-sec{margin-bottom:1.25rem}
+.grupo-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.grupo-title{font-size:15px;font-weight:700;color:var(--text)}
+.grupo-rule{font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px}
+.grupo-obrig{display:inline-block;background:var(--orange,#ff6b35);color:#fff;font-size:10px;font-weight:700;padding:1px 8px;border-radius:8px;text-transform:uppercase;letter-spacing:.3px}
+.grupo-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:7px;cursor:pointer;transition:border-color .15s,background .15s}
+.grupo-item.sel{border-color:var(--orange,#ff6b35);background:rgba(255,107,53,.08)}
+.grupo-item.dis{opacity:.4;cursor:not-allowed}
+.grupo-mark{width:20px;height:20px;flex-shrink:0;border:2px solid var(--border2,#555);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;line-height:1}
+.grupo-mark.radio{border-radius:50%}
+.grupo-mark.check{border-radius:6px}
+.grupo-item.sel .grupo-mark{background:var(--orange,#ff6b35);border-color:var(--orange,#ff6b35)}
+.grupo-item-nome{flex:1;font-size:14px;color:var(--text)}
+.grupo-item-preco{font-size:13px;font-weight:600;color:var(--success,#34d399)}
+.grupo-item-preco.incl{color:var(--text3,#888);font-weight:500}
+.adicional-row{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 0;border-bottom:1px solid var(--border);
+}
+.adicional-row:last-child{border-bottom:none}
+.adicional-info{flex:1;min-width:0}
+.adicional-nome{font-size:13px;font-weight:500;color:var(--text)}
+.adicional-preco{font-size:12px;color:var(--orange);margin-top:1px}
+.adicional-qty{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.adicional-qty .qty-btn{width:28px;height:28px;font-size:16px}
+.adicional-qty .qty-num{font-size:14px;font-weight:600;min-width:18px;text-align:center}
+
+/* OBS */
+.obs-input{
+  width:100%;padding:10px 14px;
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;color:var(--text);
+  font-size:16px;font-family:'DM Sans',sans-serif;
+  resize:none;height:70px;
+}
+.obs-input:focus{outline:none;border-color:var(--orange)}
+
+/* HISTÓRICO DO CLIENTE */
+.hist-btn{
+  margin-top:12px;background:transparent;
+  border:1px solid rgba(255,255,255,.1);color:var(--text2);
+  border-radius:999px;padding:6px 18px;font-size:12px;
+  font-family:'DM Sans',sans-serif;cursor:pointer;transition:all .2s;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.hist-btn:hover{border-color:var(--orange);color:var(--text)}
+.hist-card{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:12px;padding:14px;margin-bottom:10px;transition:border-color .2s;
+}
+.hist-card:hover{border-color:rgba(255,107,53,.3)}
+
+/* BOTÃO INFO LOJA (hero) */
+.hero-info-btn{
+  position:absolute;top:14px;right:14px;z-index:2;
+  width:34px;height:34px;border-radius:50%;
+  background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.18);
+  color:rgba(255,255,255,.6);font-size:18px;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  transition:all .2s;font-family:'DM Sans',sans-serif;
+}
+.hero-info-btn:active{background:rgba(255,107,53,.2);border-color:rgba(255,107,53,.3);color:var(--orange)}
+
+/* PERFIL DA LOJA — sheet de informações */
+.info-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 0;border-bottom:1px solid var(--border);
+}
+.info-row:last-child{border-bottom:none}
+.info-day{font-size:13px;font-weight:600;color:var(--text)}
+.info-hours{font-size:13px;color:var(--text2)}
+.info-section-lbl{
+  font-size:10px;font-weight:700;color:var(--text3);
+  text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px;
+}
+.info-pay-chip{
+  padding:6px 14px;border-radius:999px;
+  font-size:12px;font-weight:600;
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--border);
+  color:var(--text2);
+}
+
+@media(max-width:480px){
+  .form-row{grid-template-columns:1fr}
+  .payment-grid{grid-template-columns:1fr 1fr}
+}
+
+/* MUSIC PLAYER */
+#musicBar{
+  position:fixed;
+  bottom:82px;right:16px;
+  z-index:9998;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  transition:opacity .2s ease, visibility .2s ease;
+}
+/* Enquanto QUALQUER modal/overlay (.overlay.show) estiver aberto — produto/
+   adicionais, carrinho, histórico, perfil — some com os controles de música
+   pra nunca cobrir os botões de ação (Cancelar / Adicionar ao carrinho). */
+.overlay.show ~ #musicBar{
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+}
+#musicBar button{
+  display:flex;
+  align-items:center;justify-content:center;
+  width:40px;height:40px;
+  border-radius:50%;
+  border:none;
+  background:rgba(20,20,20,.82);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  box-shadow:0 2px 12px rgba(0,0,0,.5);
+  cursor:pointer;
+  font-size:17px;
+  transition:opacity .2s,transform .15s;
+  opacity:.7;
+}
+#musicBar button:hover{opacity:1;transform:scale(1.1)}
+#musicBtn.playing{animation:musicPulse 2s ease-in-out infinite}
+@keyframes musicPulse{
+  0%,100%{opacity:.7;transform:scale(1)}
+  50%{opacity:1;transform:scale(1.1)}
+}
+
+/* SPLASH SCREEN — regras base de #splash movidas para <style> inline no <head> (evita FOUC) */
+#splash-img{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  transform-origin:center center;
+  animation:splashImg 2.6s cubic-bezier(.4,0,.2,1) forwards;
+}
+#splash.splash-out{
+  animation:splashFadeOut .45s ease forwards;
+}
+@keyframes splashImg{
+  0%   {opacity:0;transform:scale(1.05)}
+  18%  {opacity:1;transform:scale(1.05)}
+  100% {opacity:1;transform:scale(1.12)}
+}
+@keyframes splashFadeOut{
+  from{opacity:1;pointer-events:all}
+  to  {opacity:0;pointer-events:none}
+}
+@keyframes ledPulse {
+  0% {
+    box-shadow:
+      0 0 4px #ff6b35,
+      0 0 10px #ff6b35,
+      0 0 20px rgba(255,107,53,0.6),
+      0 0 40px rgba(255,107,53,0.3);
+    opacity: 0.88;
+    filter: brightness(0.95);
+  }
+  40% {
+    opacity: 1;
+    filter: brightness(1.15);
+  }
+  42% {
+    opacity: 0.75;
+    filter: brightness(0.7);
+  }
+  44% {
+    opacity: 1;
+    filter: brightness(1.1);
+  }
+  100% {
+    box-shadow:
+      0 0 8px #ff6b35,
+      0 0 20px #ff6b35,
+      0 0 40px rgba(255,107,53,0.5),
+      0 0 80px rgba(255,107,53,0.2),
+      0 0 120px rgba(255,107,53,0.1);
+    opacity: 1;
+    filter: brightness(1.2);
+  }
+}
+.led-bar {
+  height: 4px;
+  width: 100%;
+  background: #ffaa77;
+  border-radius: 2px;
+  animation: ledPulse 2.5s ease-in-out infinite alternate;
+}
+@keyframes neonWhite {
+  0% {
+    text-shadow:
+      0 0 3px #fff,
+      0 0 8px rgba(255,255,255,0.4),
+      0 0 15px rgba(255,255,255,0.15);
+    opacity: 0.92;
+    filter: brightness(1);
+  }
+  40%  { opacity: 1; filter: brightness(1.05); }
+  42%  { opacity: 0.85; filter: brightness(0.92); }
+  44%  { opacity: 1; filter: brightness(1.05); }
+  100% {
+    text-shadow:
+      0 0 4px #fff,
+      0 0 12px rgba(255,255,255,0.3),
+      0 0 25px rgba(255,255,255,0.1);
+    opacity: 1;
+    filter: brightness(1.08);
+  }
+}
+</style>
+<link rel="stylesheet" href="/feed.css">
+</head>
+<body>
+<div id="splash">
+  <img id="splash-img" alt="">
+</div>
+<div id="ytPlayerEl" style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none"></div>
+
+<!-- HERO -->
+<div class="hero">
+  <button class="hero-info-btn" onclick="openInfoLoja()" aria-label="Perfil da loja">ℹ️</button>
+  <div class="hero-logo" id="heroLogo">Joey</div>
+  <div class="hero-info" id="heroInfo"></div>
+  <div class="hero-badge" id="heroBadge">
+    <div class="dot-pulse"></div>
+    Aberto agora · Delivery, Retirada e No local
+  </div>
+  <button class="hist-btn" onclick="openMeusPedidos()">📋 Meus pedidos</button>
+</div>
+<div class="led-bar"></div>
+
+<!-- BANNER FECHADO (oculto por padrão) -->
+<div id="bannerFechado" style="display:none;background:linear-gradient(90deg,#1a0800,#200a00);border-bottom:2px solid rgba(255,107,53,.4);padding:12px 1.5rem;text-align:center;align-items:center;justify-content:center;gap:8px">
+  <span style="font-size:18px">🔒</span>
+  <span style="font-size:13px;font-weight:700;color:#ff6b35" id="bannerHorario">Loja fechada</span>
+</div>
+
+<!-- PEÇA DE NOVO -->
+<section id="pecaDeNovo"></section>
+
+<!-- NAV CATEGORIAS -->
+<nav class="cat-nav" id="catNav"></nav>
+
+<!-- CONTEÚDO PRINCIPAL -->
+<main id="mainContent"></main>
+
+<!-- BOTÃO CARRINHO FLUTUANTE -->
+<button class="cart-btn" id="cartBtn" onclick="openCart()">
+  🛒 Ver carrinho
+  <span class="cart-count" id="cartCount">0</span>
+</button>
+
+<!-- OVERLAY DO PRODUTO -->
+<div class="overlay" id="productOverlay" onclick="closeIfOutside(event,'productOverlay')">
+  <div class="sheet" id="productSheet">
+    <div id="productContent"></div>
+    <div id="productFooter"></div>
+  </div>
+</div>
+
+<!-- OVERLAY DO CARRINHO / CHECKOUT -->
+<div class="overlay" id="cartOverlay" onclick="closeIfOutside(event,'cartOverlay')">
+  <div class="sheet" id="cartSheet">
+    <div class="sheet-handle"></div>
+    <div id="cartContent"></div>
+  </div>
+</div>
+
+<!-- OVERLAY HISTÓRICO DO CLIENTE -->
+<div class="overlay" id="histOverlay" onclick="closeIfOutside(event,'histOverlay')">
+  <div class="sheet" id="histSheet">
+    <div class="sheet-handle"></div>
+    <div id="histContent"></div>
+  </div>
+</div>
+
+<!-- OVERLAY PERFIL DA LOJA -->
+<div class="overlay" id="infoOverlay" onclick="if(event.target===this)closeInfoLoja()">
+  <div class="sheet" id="infoSheet">
+    <div class="sheet-handle"></div>
+    <div id="infoContent"></div>
+  </div>
+</div>
+
+<script>
+// =================== FIREBASE ===================
+const firebaseConfig = {
+  apiKey: "AIzaSyA8yx0BXHDZee_RyLteJbSuQDzInj-GpFM",
+  authDomain: "gestaojoey.firebaseapp.com",
+  projectId: "gestaojoey",
+  storageBucket: "gestaojoey.firebasestorage.app",
+  messagingSenderId: "372331148907",
+  appId: "1:372331148907:web:aa5eb48d309a167ad1a32e"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const hostname = window.location.hostname;
+const slug = (
+  hostname === 'pedidos.hamburgueriajoey.com.br' ||
+  hostname === 'hamburgueriajoey.com.br' ||
+  hostname === 'www.hamburgueriajoey.com.br' ||
+  hostname === 'pedidos-joey.web.app' ||
+  hostname === 'pedidos-joey-painel.web.app' ||
+  hostname === 'localhost' ||
+  hostname === '127.0.0.1'
+) ? 'joey' : hostname.split('.')[0];
+firebase.auth().onAuthStateChanged(user => {
+  if (user) {
+    carregarDadosPainel();
+  }
+});
+firebase.auth().signInAnonymously().catch(e => console.error('Auth anônimo falhou:', e));
+// URL da Cloud Function que resolve o token (endereço + carrinho da IA). Declarada AQUI,
+// ANTES da chamada abaixo: _resolverTokenEndereco roda na top-level e usa _CF_RESOLVE_TOKEN
+// na parte SÍNCRONA (arg do fetch, antes do await), então o const TEM que já estar
+// inicializado neste ponto — senão dá TDZ ("Cannot access '_CF_RESOLVE_TOKEN' before
+// initialization") e a função aborta antes de pré-preencher endereço / injetar o carrinho.
+const _CF_RESOLVE_TOKEN = 'https://southamerica-east1-gestaojoey.cloudfunctions.net/resolverEnderecoToken';
+_resolverTokenEndereco(); // Parte 2: pré-preenchimento de endereço + carrinho da IA via token (independe do auth)
+
+// Splash: saída sincronizada com o load da imagem (não mais setTimeout cego)
+(function(){
+  if(!document.documentElement.classList.contains('splash-on')) return;
+  var sp = document.getElementById('splash');
+  var img = document.getElementById('splash-img');
+  if(!sp) return;
+  var done = false;
+  function sair(){
+    if(done) return; done = true;
+    sp.classList.add('splash-out');
+    setTimeout(function(){
+      sp.style.display='none';
+      document.documentElement.classList.remove('splash-on');
+    }, 450);
+  }
+  function agendarSaida(){ setTimeout(sair, 2400); }
+  if(img && img.complete && img.naturalWidth){
+    agendarSaida();
+  } else if(img){
+    img.addEventListener('load', agendarSaida);
+    img.addEventListener('error', sair);
+  } else {
+    agendarSaida();
+  }
+  setTimeout(sair, 6000); // fallback de segurança
+})();
+
+// Captura mesa via ?mesa=X e persiste na sessão
+(function() {
+  const p = new URLSearchParams(window.location.search).get('mesa');
+  if (p) sessionStorage.setItem('mesaAtiva', p);
+})();
+
+// =================== CARDÁPIO PADRÃO (fallback) ===================
+const CARDAPIO_PADRAO = [
+  {id:1,categoria:'Pizza',nome:'Margherita Clássica',desc:'Molho de tomate pelati, mussarela de búfala fresca e folhas de manjericão',preco:45.00,emoji:'🍕',foto:null},
+  {id:2,categoria:'Pizza',nome:'Calabresa & Cebola',desc:'Calabresa fatiada, cebola roxa, azeitona preta e orégano artesanal',preco:42.00,emoji:'🍕',foto:null},
+  {id:3,categoria:'Pizza',nome:'Quatro Queijos',desc:'Mussarela, provolone, parmesão e catupiry cremoso',preco:52.00,emoji:'🧀',foto:null},
+  {id:4,categoria:'Pizza',nome:'Frango com Catupiry',desc:'Frango desfiado temperado, catupiry original e orégano',preco:48.00,emoji:'🍕',foto:null},
+  {id:5,categoria:'Sobremesa',nome:'Pizza de Nutella',desc:'Base crocante com Nutella, morangos frescos e açúcar de confeiteiro',preco:38.00,emoji:'🍫',foto:null},
+  {id:6,categoria:'Bebida',nome:'Coca-Cola 2L',desc:'Gelada e refrescante',preco:12.00,emoji:'🥤',foto:null},
+  {id:7,categoria:'Bebida',nome:'Suco Natural 500ml',desc:'Laranja, limão ou maracujá — feito na hora',preco:10.00,emoji:'🍊',foto:null},
+  {id:8,categoria:'Porção',nome:'Batata Frita Crocante',desc:'Porção generosa com sal grosso e molho especial da casa',preco:22.00,emoji:'🍟',foto:null}
+];
+
+const JOEY_SPLASH_URL = 'https://firebasestorage.googleapis.com/v0/b/gestaojoey.firebasestorage.app/o/clientes%2Fjoey%2Fsplash%2Fsplash?alt=media&token=95820007-1ee4-4572-a155-4a15ba15907f';
+
+function configurarSplash(loja) {
+  const splashImg = document.getElementById('splash-img');
+  if (!splashImg) return;
+
+  const url = loja?.splashUrl || (slug === 'joey' ? JOEY_SPLASH_URL : null) || loja?.logoUrl || null;
+
+  if (url) {
+    splashImg.src = url;
+  } else {
+    const splash = document.getElementById('splash');
+    if (splash) splash.style.display = 'none';
+    sessionStorage.setItem('splashShown', '1');
+  }
+}
+
+// =================== CARREGAR DADOS DO PAINEL (FIREBASE) ===================
+function carregarDadosPainel() {
+  // Config em tempo real
+  db.doc(`clientes/${slug}/config/loja`).onSnapshot(snap => {
+    const cfg = snap.exists ? snap.data() : {};
+    configurarSplash(cfg);
+    CONFIG.nome     = cfg.nome     || 'Joey Pizza';
+    CONFIG.wpp      = cfg.wpp      || '';
+    CONFIG.taxa     = cfg.taxa     != null ? Number(cfg.taxa) : 5;
+    CONFIG.end      = cfg.end      || '';
+    CONFIG.bairros  = cfg.bairros  || [];
+    CONFIG.horarios = cfg.horarios || {};
+    CONFIG.modos    = cfg.modos || null;   // null = nunca configurado → as três formas ligadas
+    CONFIG.aberto          = cfg.aberto          !== undefined ? cfg.aberto : true;
+    CONFIG.tempo_delivery  = cfg.tempo_delivery  || '40-60 min';
+    CONFIG.tempo_retirada  = cfg.tempo_retirada  || '20-30 min';
+    CONFIG.tempo_local     = cfg.tempo_local     || '15-20 min';
+    CONFIG.tempoAutoCfg    = cfg.tempoAutoCfg    || null;   // previsão automática: ajuste do dono
+    CONFIG.tempoAuto       = cfg.tempoAuto       || null;   // previsão automática: valor publicado pelo painel
+    CONFIG.pedidoMinimo    = cfg.pedidoMinimo    || 0;
+    CONFIG.destaque        = cfg.destaque        || null;
+    // Posição da loja: o GPS do cliente a mais de GPS_RAIO_LOJA_KM dela é descartado (pedido feito de longe).
+    CONFIG.lojaLat = cfg.estabelecimentoLat != null ? Number(cfg.estabelecimentoLat) : null;
+    CONFIG.lojaLng = cfg.estabelecimentoLng != null ? Number(cfg.estabelecimentoLng) : null;
+    CONFIG.playlistMusica  = cfg.playlistMusica;   // 'PL…'=toca a playlist do próprio tenant | ''/undefined=sem música (aditivo off)
+    CONFIG.playlistShuffle = cfg.playlistShuffle === true;   // true=embaralha (toggle do admin) | false/ausente=ordem da playlist
+    _ytConfigReady = true; _maybeInitMusic();      // libera o player (Parte 2 — música por cliente)
+    const heroLogo = document.getElementById('heroLogo');
+    if (heroLogo) heroLogo.textContent = CONFIG.nome;
+    const hero = document.querySelector('.hero');
+    if (hero) hero.style.backgroundImage = cfg.bannerUrl
+      ? `url('${cfg.bannerUrl}')`
+      : "url('/joey_header.jpg')";
+    atualizarStatusLoja();
+  });
+
+  // Receitas do Sistema Joey (segundo Firebase)
+  let _recipesRaw = [];
+  let _catalogoStatusMap = {};
+
+  function buildCatalogo() {
+    CARDAPIO.length = 0;
+    _recipesRaw.forEach(r => {
+      const _cat = r.categoria || 'Outros';
+      if (_catsOcultas.has(_cat)) return;               // categoria oculta pelo gestor → some inteira do cardápio
+      const _st = _catalogoStatusMap[r.id];
+      if (_st?.ativo !== true) return;
+      // Estoque do dia: campo number em catalogoStatus.estoque. null/ausente = ilimitado; <=0 some do cardápio.
+      if (typeof _st.estoque === 'number' && _st.estoque <= 0) return;
+      // Só mesa: catalogoStatus.soMesa=true → aparece só para quem entrou pelo QR da mesa (?mesa=X).
+      if (_st.soMesa === true && !sessionStorage.getItem('mesaAtiva')) return;
+      CARDAPIO.push({
+        id:         r.id,
+        nome:       r.name || r.nome || '—',
+        categoria:  _cat,
+        preco:      r.price || r.preco || 0,
+        desc:       _catalogoStatusMap[r.id]?.descricaoCliente || r.desc || r.descricao || '', // descrição do cliente (gestor) > desc do recipe (compat)
+        emoji:      r.emoji || EMOJI_CAT[r.categoria] || '🍽️',
+        foto:       _catalogoStatusMap[r.id]?.foto || r.foto || r.image || null,
+        adicionais: r.adicionais || [],
+        adicionaisGrupos: r.adicionaisGrupos || []
+      });
+    });
+    CATEGORIAS.length = 0;
+    [...new Set(CARDAPIO.map(p => p.categoria))].forEach(c => CATEGORIAS.push(c));
+    // Ordena pelo array dinâmico do gestor; fallback para CAT_ORDER do Firestore
+    const _ord = _catOrdem.length ? _catOrdem : CAT_ORDER;
+    CATEGORIAS.sort((a, b) => {
+      const ia = _ord.indexOf(a), ib = _ord.indexOf(b);
+      if (ia === -1 && ib === -1) return a.localeCompare(b, 'pt');
+      if (ia === -1) return 1; if (ib === -1) return -1;
+      return ia - ib;
+    });
+    if (!_catTouched || !CATEGORIAS.includes(catAtiva)) catAtiva = CATEGORIAS[0] || '';
+    renderCats();
+    renderProducts();
+    renderPecaDeNovo();
+    if (_catTouched) requestAnimationFrame(_spyActiveCat);
+    _avisarIndisponiveisNaSacola();
+  }
+
+  db.collection(`clientes/${slug}/recipes`).onSnapshot(snap => {
+    _recipesRaw = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    _receitasOk = _recipesRaw.length > 0;
+    buildCatalogo();
+  }, () => {
+    _receitasOk = false;
+    CARDAPIO.length = 0;
+    CARDAPIO_PADRAO.forEach(p => CARDAPIO.push(p));
+    CATEGORIAS.length = 0;
+    [...new Set(CARDAPIO.map(p => p.categoria))].forEach(c => CATEGORIAS.push(c));
+    const _ord = _catOrdem.length ? _catOrdem : CAT_ORDER;
+    CATEGORIAS.sort((a, b) => {
+      const ia = _ord.indexOf(a), ib = _ord.indexOf(b);
+      if (ia === -1 && ib === -1) return a.localeCompare(b, 'pt');
+      if (ia === -1) return 1; if (ib === -1) return -1;
+      return ia - ib;
+    });
+    if (!_catTouched || !CATEGORIAS.includes(catAtiva)) catAtiva = CATEGORIAS[0] || '';
+    renderCats();
+    renderProducts();
+  });
+
+  db.collection(`clientes/${slug}/catalogoStatus`).onSnapshot(snap => {
+    _catalogoStatusMap = {};
+    snap.docs.forEach(d => { _catalogoStatusMap[d.id] = d.data(); });
+    buildCatalogo();
+  });
+
+  // Ordem dinâmica definida pelo gestor
+  db.doc(`clientes/${slug}/config/catOrdem`).onSnapshot(snap => {
+    _catOrdem = snap.exists ? (snap.data().ordem || []) : [];
+    _catsOcultas = new Set(snap.exists ? (snap.data().ocultas || []) : []);
+    buildCatalogo();
+  });
+  db.doc(`clientes/${slug}/config/prodOrdem`).onSnapshot(snap => {
+    _prodOrdem = snap.exists ? snap.data() : {};
+    renderProducts();
+  });
+
+  db.collection(`clientes/${slug}/adicionais`).onSnapshot(snap => {
+    _adicionaisCatalogo = {};
+    snap.docs.forEach(d => { _adicionaisCatalogo[d.id] = { id: d.id, ...d.data() }; });
+    renderProducts(); // esgotar um adicional no painel some da tela do cliente na hora
+  }, () => {});
+
+  db.collection(`clientes/${slug}/categorias`).onSnapshot(snap => {
+    EMOJI_CAT = {};
+    CAT_ORDER = [];
+    snap.docs.forEach(d => {
+      const data = d.data();
+      if (data.nome) {
+        EMOJI_CAT[data.nome] = data.emoji || '🍽️';
+        CAT_ORDER.push(data.nome);
+      }
+    });
+    CAT_ORDER.sort((a, b) => a.localeCompare(b, 'pt'));
+    buildCatalogo();
+  }, () => {});
+}
+
+// ── Previsão automática do delivery ──
+// O painel calcula pela fila da cozinha e publica em config/loja.tempoAuto (ver painel.html,
+// "Previsão automática do delivery"). Aqui só se LÊ. Funções abaixo: cópia idêntica do painel.
+const TEMPO_AUTO_PADRAO = {
+  ativo: false, base: 27, passo: 4.2, joelho: 10, teto: 90,
+  inicioProducao: '19:00', aPartirDe: '16:00', trajetoMin: 5, validadeMin: 10,
+};
+function _hhmmParaMin(s) {
+  const m = String(s == null ? '' : s).match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  return (+m[1]) * 60 + (+m[2]);
+}
+function tempoAutoCfg(cfgLoja) {
+  const c = (cfgLoja && cfgLoja.tempoAutoCfg) || {};
+  const o = Object.assign({}, TEMPO_AUTO_PADRAO);
+  Object.keys(TEMPO_AUTO_PADRAO).forEach(k => {
+    if (k === 'ativo') return;
+    const v = c[k];
+    if (v === undefined || v === null || v === '') return;
+    if (typeof TEMPO_AUTO_PADRAO[k] === 'number') { const n = Number(v); if (isFinite(n) && n >= 0) o[k] = n; }
+    else if (_hhmmParaMin(v) != null) o[k] = String(v);
+  });
+  o.ativo = c.ativo === true;
+  return o;
+}
+function _minDoDiaSP(ms) {
+  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const v = (t) => Number((partes.find(x => x.type === t) || {}).value);
+  return v('hour') * 60 + v('minute');
+}
+function tempoDeliveryAgora(cfgLoja, agoraMs) {
+  const cfg = cfgLoja || {};
+  const manual = cfg.tempo_delivery || '40-60 min';
+  const c = tempoAutoCfg(cfg);
+  const pub = cfg.tempoAuto;
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  const vale = c.ativo && !!pub && typeof pub.calculadoEm === 'number'
+    && agoraMs - pub.calculadoEm <= c.validadeMin * 60000
+    && pub.calculadoEm - agoraMs <= 2 * 60000
+    && (aPartir == null || _minDoDiaSP(agoraMs) >= aPartir)
+    && isFinite(pub.de) && isFinite(pub.ate) && pub.ate > pub.de;
+  if (!vale) {
+    const m = String(manual).match(/(\d+)\D+(\d+)/);
+    return { texto: manual, auto: false, de: m ? +m[1] : null, ate: m ? +m[2] : null };
+  }
+  return { texto: `${pub.de}-${pub.ate} min`, auto: true, de: pub.de, ate: pub.ate,
+           fila: pub.fila, acimaDoTeto: pub.acimaDoTeto === true };
+}
+
+// Promessa gravada no pedido na hora em que o cliente vê o tempo: o painel usa a MESMA na mensagem
+// de confirmado, na comanda e no cronômetro. Só com o automático ligado (sem ele nada muda).
+// Mesa/no local não leva: não há mensagem de confirmado nem cronômetro para mesa.
+function _previsaoParaGravar(tipo, agoraMs) {
+  const c = tempoAutoCfg(CONFIG);
+  if (!c.ativo || (tipo !== 'delivery' && tipo !== 'retirada')) return null;
+  const agoraMin = _minDoDiaSP(agoraMs);
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  const noite = aPartir == null || agoraMin >= aPartir;
+  let de, ate, auto = false, fila;
+  if (tipo === 'delivery') {
+    const t = tempoDeliveryAgora(CONFIG, agoraMs);
+    de = t.de; ate = t.ate; auto = t.auto; fila = t.fila;
+  } else {
+    const m = String(CONFIG.tempo_retirada || '').match(/(\d+)\D+(\d+)/);
+    if (m) { de = +m[1]; ate = +m[2]; }
+  }
+  if (!isFinite(de) || !isFinite(ate) || de == null || ate == null) return null;
+  // Tempo manual (retirada, ou delivery sem publicação válida) à noite: soma a espera até a
+  // cozinha começar. O automático já vem com ela dentro.
+  if (!auto && noite) {
+    const ini = _hhmmParaMin(c.inicioProducao);
+    const espera = ini == null ? 0 : Math.max(0, ini - agoraMin);
+    de += espera; ate += espera;
+  }
+  return { de, ate, base: agoraMs, auto, ...(auto && fila != null ? { fila } : {}) };
+}
+
+const CARDAPIO   = [];
+let _receitasOk = false;   // receitas reais carregadas (só aí a sacola é conferida contra o cardápio)
+let _enviandoPedido = false;   // finalizarPedido em andamento: a sacola não é mexida até gravar
+const CATEGORIAS = [];
+const CONFIG     = { nome:'Joey Pizza', wpp:'', taxa:5, pedidoMinimo:0, horario:'', end:'', bairros:[], horarios:{}, aberto:true, modos:null, tempo_delivery:'40-60 min', tempo_retirada:'20-30 min', tempo_local:'15-20 min', destaque:null };
+let EMOJI_CAT  = {};  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
+let CAT_ORDER  = [];  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
+let _catOrdem  = [];  // ordem dinâmica do Firestore (config/catOrdem)
+let _catsOcultas = new Set();  // categorias ocultas pelo gestor (config/catOrdem.ocultas)
+let _prodOrdem = {};  // ordem de produtos por categoria (config/prodOrdem)
+
+// =================== iOS COMPAT HELPERS ===================
+let _scrollLockY = 0;
+function lockBodyScroll() {
+  _scrollLockY = window.pageYOffset || 0;
+  document.body.style.overflow   = 'hidden';
+  document.body.style.position   = 'fixed';
+  document.body.style.top        = '-' + _scrollLockY + 'px';
+  document.body.style.width      = '100%';
+}
+function unlockBodyScroll() {
+  document.body.style.overflow  = '';
+  document.body.style.position  = '';
+  document.body.style.top       = '';
+  document.body.style.width     = '';
+  window.scrollTo(0, _scrollLockY);
+}
+function scrollToSmooth(top) {
+  if ('scrollBehavior' in document.documentElement.style) {
+    window.scrollTo({ top, behavior: 'smooth' });
+  } else {
+    window.scrollTo(0, top);
+  }
+}
+
+// =================== HORÁRIO / STATUS ===================
+
+// Retorna um objeto Date cujos getHours()/getDay() refletem o horário de Brasília
+// (America/Sao_Paulo, UTC-3), independente do timezone do navegador do cliente.
+function _agoraBRT() {
+  // toLocaleString('sv') com timezone SP devolve "YYYY-MM-DD HH:MM:SS" no horário local de SP.
+  // Ao re-parsear como string sem offset, getHours()/getDay() retornam os valores de SP
+  // em qualquer navegador, independente de configuração regional.
+  const brtStr = new Date().toLocaleString('sv', { timeZone: 'America/Sao_Paulo' });
+  return new Date(brtStr.replace(' ', 'T'));
+}
+
+// ── Turnos do dia ──
+// Um dia pode ter mais de um turno (almoço 11:00–14:00 + noite 18:30–23:00).
+// `turnos` é a verdade; `abre`/`fecha` espelham o primeiro turno (compatibilidade).
+function _turnosDoDia(h) {
+  if (!h || !h.ativo) return [];
+  const t = Array.isArray(h.turnos)
+    ? h.turnos.filter(x => x && x.abre && x.fecha).map(x => ({ abre: x.abre, fecha: x.fecha }))
+    : [];
+  if (t.length) return t;
+  return [{ abre: h.abre || '18:00', fecha: h.fecha || '23:00' }];
+}
+const _hhmm = (x) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(x || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+function _dentroDoTurno(minAgora, abre, fecha) {
+  const a = _hhmm(abre), f = _hhmm(fecha);
+  if (a === null || f === null) return false;
+  return (f > a) ? (minAgora >= a && minAgora < f) : (minAgora >= a);
+}
+
+function estaAberto() {
+  if (CONFIG.aberto === false) return false;
+  if (CONFIG.aberto === true && (!CONFIG.horarios || !Object.keys(CONFIG.horarios).length)) return true;
+  const agora = _agoraBRT();
+  const min   = agora.getHours() * 60 + agora.getMinutes();
+  return _turnosDoDia((CONFIG.horarios || {})[agora.getDay()])
+    .some(t => _dentroDoTurno(min, t.abre, t.fecha));
+}
+
+// 18:00 → 18h · 18:30 → 18h30 (mesma regra do texto que o bot manda no WhatsApp).
+const _fmtH = (t) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || ''));
+  if (!m) return String(t || '');
+  return m[2] === '00' ? `${+m[1]}h` : `${+m[1]}h${m[2]}`;
+};
+
+function horarioHoje() {
+  const turnos = _turnosDoDia((CONFIG.horarios || {})[_agoraBRT().getDay()]);
+  if (!turnos.length) return '';
+  // Dois turnos viram "11h – 14h · 18h30 – 23h" — o cliente precisa ver o buraco do meio.
+  return turnos.map(t => `${_fmtH(t.abre)} – ${_fmtH(t.fecha)}`).join(' · ');
+}
+
+function proximoAbertura() {
+  const horarios = CONFIG.horarios || {};
+  const agora    = _agoraBRT();
+  const hoje     = agora.getDay();
+  const minAgora = agora.getHours() * 60 + agora.getMinutes();
+  const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  // Hoje ainda tem turno pela frente? Entre o almoço e a noite isso acha o 18:30,
+  // em vez de pular pro dia seguinte como fazia antes.
+  const prox = _turnosDoDia(horarios[hoje])
+    .map(t => ({ t, a: _hhmm(t.abre) }))
+    .filter(x => x.a !== null && minAgora < x.a)
+    .sort((x, y) => x.a - y.a)[0];
+  if (prox) return `Loja fechada · Abre hoje às ${_fmtH(prox.t.abre)}`;
+  for (let d = 1; d <= 7; d++) {
+    const dia = (hoje + d) % 7;
+    const turnos = _turnosDoDia(horarios[dia]);
+    if (!turnos.length) continue;
+    const primeiro = turnos.slice().sort((a, b) => String(a.abre).localeCompare(String(b.abre)))[0];
+    if (d === 1) return `Loja fechada · Abre amanhã às ${_fmtH(primeiro.abre)}`;
+    return `Loja fechada · Abre ${DIAS[dia]} às ${_fmtH(primeiro.abre)}`;
+  }
+  return 'Loja fechada no momento';
+}
+
+function atualizarStatusLoja() {
+  const aberto   = estaAberto();
+  const badge    = document.getElementById('heroBadge');
+  const banner   = document.getElementById('bannerFechado');
+  const heroInfo = document.getElementById('heroInfo');
+  const bnavCart = document.getElementById('bnavCarrinho');
+
+  // Linha de info: horário de hoje + pedido mínimo
+  if (heroInfo) {
+    const partes = [];
+    const hor = horarioHoje();
+    if (hor) partes.push(`🕐 Hoje: ${hor}`);
+    if (CONFIG.pedidoMinimo > 0) partes.push(`Pedido mín. R$ ${CONFIG.pedidoMinimo.toFixed(2).replace('.',',')}`);
+    heroInfo.innerHTML = partes.join(' <span class="hero-info-sep">·</span> ');
+    heroInfo.style.display = partes.length ? '' : 'none';
+  }
+
+  if (aberto) {
+    if (badge) {
+      badge.style.background  = 'rgba(46,204,113,0.12)';
+      badge.style.borderColor = 'rgba(46,204,113,0.3)';
+      badge.style.color = '#2ecc71';
+      badge.innerHTML = '<div class="dot-pulse"></div> Aberto agora · Delivery, Retirada e No local';
+    }
+    if (banner) banner.style.display = 'none';
+    if (bnavCart) { bnavCart.style.opacity = ''; bnavCart.title = ''; }
+  } else {
+    if (badge) {
+      badge.style.background  = 'rgba(231,76,60,0.12)';
+      badge.style.borderColor = 'rgba(231,76,60,0.3)';
+      badge.style.color = '#e74c3c';
+      badge.innerHTML = '⛔ Fechado no momento';
+    }
+    if (banner) {
+      banner.style.display = 'flex';
+      const msg = document.getElementById('bannerHorario');
+      if (msg) msg.textContent = proximoAbertura();
+    }
+    if (bnavCart) { bnavCart.style.opacity = '0.45'; bnavCart.title = 'Loja fechada no momento'; }
+  }
+}
+
+// =================== ESTADO ===================
+let cart = [];
+let ultimoPedido = null;
+let clienteData = (function(){ try{ return JSON.parse(localStorage.getItem('joey_cliente')||'null'); }catch(e){ return null; } })();
+let catAtiva = '';
+let _catTouched = false;   // vira true quando o cliente rola ou toca numa categoria; ate la, destaque = 1a categoria
+let _spySuppressUntil = 0; // janela em que o scroll-spy fica suspenso (durante o scroll suave de um tap)
+let _spyRaf = null;
+let produtorModal = null;
+let qtyModal = 1;
+let obsModal = '';
+let _editCartIdx = null; // índice do item do carrinho em edição (null = adicionar item novo)
+let checkoutStep = 1; // 1=carrinho, 2=dados, 3=pagamento, 4=sucesso
+let formaPag = '';
+let tipoEntrega = '';
+let bairroSelecionado = null; // {nome, taxa}
+
+function taxaEntregaAtual() {
+  if (tipoEntrega !== 'delivery') return 0;
+  if (bairroSelecionado) return bairroSelecionado.taxa;
+  return CONFIG.taxa;
+}
+
+// =================== RENDER CATEGORIAS ===================
+function renderCats() {
+  const nav = document.getElementById('catNav');
+  nav.innerHTML = CATEGORIAS.map(c => `
+    <button class="cat-pill ${c===catAtiva?'active':''}" data-cat="${c}" onclick="setCat('${c}')">
+      ${EMOJI_CAT[c]||'🍽️'} ${c}
+    </button>
+  `).join('');
+}
+
+function setCat(cat) {
+  catAtiva = cat;
+  _catTouched = true;
+  _spySuppressUntil = Date.now() + 800;  // nao deixa o scroll-spy brigar com o scroll suave do tap
+  renderCats();
+  renderProducts();
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const sec = document.getElementById('cat-' + cat);
+      if (!sec) return;
+      const catNavH = document.getElementById('catNav')?.offsetHeight || 56;
+      const top = sec.getBoundingClientRect().top + window.scrollY - catNavH - 8;
+      scrollToSmooth(top);
+    });
+  });
+}
+
+// =================== SCROLL-SPY: o destaque acompanha a secao visivel ===================
+// Destaca a pill da categoria cuja secao esta logo abaixo do nav fixo. Faz so toggle de
+// classe (sem rebuild do nav) pra nao resetar o scroll horizontal das pills.
+function _highlightActivePill() {
+  const nav = document.getElementById('catNav');
+  if (!nav) return;
+  nav.querySelectorAll('.cat-pill').forEach(b => {
+    const on = b.dataset.cat === catAtiva;
+    b.classList.toggle('active', on);
+    if (on) {
+      const alvo = b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2;
+      nav.scrollTo({ left: Math.max(0, alvo), behavior: 'smooth' });
+    }
+  });
+}
+function _spyActiveCat() {
+  if (!CATEGORIAS.length || Date.now() < _spySuppressUntil) return;
+  const navH = document.getElementById('catNav')?.offsetHeight || 56;
+  const linha = navH + 12;
+  let atual = CATEGORIAS[0];
+  for (const c of CATEGORIAS) {
+    const sec = document.getElementById('cat-' + c);
+    if (!sec) continue;
+    if (sec.getBoundingClientRect().top <= linha) atual = c; else break;
+  }
+  // perto do fim da pagina: ultima categoria (secoes curtas nunca alcancam o topo)
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+    atual = CATEGORIAS[CATEGORIAS.length - 1];
+  }
+  if (atual && atual !== catAtiva) { catAtiva = atual; _highlightActivePill(); }
+}
+window.addEventListener('scroll', () => {
+  _catTouched = true;
+  if (_spyRaf) return;
+  _spyRaf = requestAnimationFrame(() => { _spyRaf = null; _spyActiveCat(); });
+}, { passive: true });
+
+// =================== RENDER PRODUTOS ===================
+function renderProducts() {
+  const main = document.getElementById('mainContent');
+
+  let destaqueHtml = '';
+  if (CONFIG.destaque) {
+    const pd = CARDAPIO.find(p => String(p.id) === String(CONFIG.destaque));
+    if (pd) {
+      const imgHtml = pd.foto
+        ? `<img src="${pd.foto}" alt="${pd.nome}">`
+        : `<span style="font-size:3rem">${pd.emoji}</span>`;
+      destaqueHtml = `
+        <div style="padding:1rem 1.5rem 0">
+          <div class="destaque-card" onclick="openProduct('${pd.id}')">
+            <div class="destaque-img">
+              ${imgHtml}
+              <span class="destaque-tag">⭐ Em destaque</span>
+            </div>
+            <div class="destaque-body">
+              <div class="destaque-info">
+                <div class="destaque-nome">${pd.nome}</div>
+                <div class="destaque-desc">${pd.desc}</div>
+              </div>
+              <div class="destaque-right">
+                <div class="destaque-preco">R$ ${pd.preco.toFixed(2).replace('.',',')}</div>
+                <button class="destaque-btn" onclick="event.stopPropagation();openProduct('${pd.id}')">+</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+  }
+
+  const catHtml = CATEGORIAS.map(cat => {
+    let prods = CARDAPIO.filter(p => p.categoria === cat);
+    const ordCat = _prodOrdem[cat];
+    if (ordCat && ordCat.length) {
+      prods = [...prods].sort((a, b) => {
+        const ia = ordCat.indexOf(String(a.id)), ib = ordCat.indexOf(String(b.id));
+        if (ia === -1 && ib === -1) return 0;
+        if (ia === -1) return 1; if (ib === -1) return -1;
+        return ia - ib;
+      });
+    }
+    return `
+      <section class="section" id="cat-${cat}">
+        <div class="section-title"><span>${EMOJI_CAT[cat]||'🍽️'}</span> ${cat}</div>
+        <div class="products-grid">
+          ${prods.map(p => prodCard(p)).join('')}
+          ${prods.length===0?'<div class="empty-cat">Nenhum produto nessa categoria ainda.</div>':''}
+        </div>
+      </section>
+    `;
+  }).join('');
+
+  main.innerHTML = destaqueHtml + catHtml;
+}
+
+function prodCard(p) {
+  const imgHtml = p.foto
+    ? `<img src="${p.foto}" alt="${p.nome}">`
+    : `<span style="font-size:1.8rem">${p.emoji}</span>`;
+  return `
+    <div class="product-row" onclick="openProduct('${p.id}')">
+      <div class="product-row-img">${imgHtml}</div>
+      <div class="product-row-info">
+        <div class="product-row-name">${p.nome}</div>
+        ${p.desc ? `<div class="product-row-desc">${p.desc}</div>` : ''}
+        <div class="product-row-price">R$ ${p.preco.toFixed(2).replace('.',',')}</div>
+      </div>
+    </div>
+  `;
+}
+
+// =================== PRODUTO MODAL ===================
+function openProduct(id, editIdx) {
+  produtorModal = CARDAPIO.find(p => String(p.id) === String(id));
+  if (!produtorModal) {
+    if (editIdx != null) alert('Não foi possível abrir este item para edição (produto indisponível agora). Use o − / + para ajustar a quantidade.');
+    return;
+  }
+  if (editIdx != null && cart[editIdx]) {
+    // modo EDIÇÃO: reabre o produto pré-preenchido com a qtd e os adicionais que o item do carrinho já tinha
+    const it = cart[editIdx];
+    _editCartIdx = editIdx;
+    qtyModal = it.qty || 1;
+    obsModal = it.obs || '';
+    adicionaisModal = {};
+    (it.adicionais || []).forEach(a => { if (a && a.id != null) adicionaisModal[a.id] = a.qty || 0; });
+  } else {
+    _editCartIdx = null;
+    qtyModal = 1;
+    obsModal = '';
+    adicionaisModal = {};
+  }
+  const _ovProd = document.getElementById('productOverlay');
+  _ovProd.style.zIndex = (_editCartIdx != null) ? '300' : ''; // em edição: ACIMA do overlay do carrinho (z-index 200), senão fica escondido atrás
+  _ovProd.classList.add('show');
+  if (document.body.style.position !== 'fixed') lockBodyScroll(); // não re-trava (modal pode abrir sobre o carrinho já aberto)
+  renderProductModal();
+}
+
+// Adicional que o cliente pode escolher agora: existe na biblioteca E não está
+// esgotado. `ativo !== false` mantém disponível todo doc antigo, que não tem o
+// campo — o padrão continua sendo "está no cardápio".
+function _adicDisponivel(a) { return !!a && a.ativo !== false; }
+
+function renderProductModal() {
+  const p = produtorModal;
+  const imgHtml = p.foto
+    ? `<div class="prod-modal-img"><img src="${p.foto}" alt="${p.nome}"></div>`
+    : `<div class="prod-modal-img">${p.emoji}</div>`;
+
+  // Grupos de opções (monte sua marmita)
+  const grupos = Array.isArray(p.adicionaisGrupos) ? p.adicionaisGrupos : [];
+  const idsEmGrupos = new Set();
+  grupos.forEach(g => (g.itens || []).forEach(id => idsEmGrupos.add(String(id))));
+
+  const gruposHtml = grupos.map(g => {
+    const itens = (g.itens || []).map(id => _adicionaisCatalogo[id]).filter(Boolean);
+    if (!itens.length) return '';
+    const tipo = (Number(g.min) === 1 && Number(g.max) === 1) ? 'radio' : 'check';
+    const max  = Math.max(1, Number(g.max) || 1);
+    const obrig = !!g.obrigatorio || (Number(g.min) || 0) >= 1;
+    const selCount = itens.filter(a => (adicionaisModal[a.id] || 0) > 0).length;
+    const itensHtml = itens.map(a => {
+      const sel  = (adicionaisModal[a.id] || 0) > 0;
+      const pago = Number(a.preco || 0) > 0;
+      const precoTxt = pago ? `+ R$ ${(a.preco).toFixed(2).replace('.', ',')}` : 'Incluso';
+      const atMax = tipo === 'check' && !sel && selCount >= max;
+      const acao  = tipo === 'radio' ? `selGrupoRadio('${g.id}','${a.id}')` : `toggleGrupoCheck('${g.id}','${a.id}')`;
+      return `
+        <label class="grupo-item${sel ? ' sel' : ''}${atMax ? ' dis' : ''}" onclick="${atMax ? '' : acao}">
+          <span class="grupo-mark ${tipo}">${sel ? (tipo === 'radio' ? '●' : '✓') : ''}</span>
+          <span class="grupo-item-nome">${a.nome}</span>
+          <span class="grupo-item-preco${pago ? '' : ' incl'}">${precoTxt}</span>
+        </label>`;
+    }).join('');
+    return `
+      <div class="grupo-sec">
+        <div class="grupo-head">
+          <div class="grupo-title">${g.nome}</div>
+          <div class="grupo-rule">${_grupoRegraCardapio(g)}${obrig ? ' <span class="grupo-obrig">Obrigatório</span>' : ''}</div>
+        </div>
+        ${itensHtml}
+      </div>`;
+  }).join('');
+
+  // Adicionais avulsos (legado) — exclui os que já estão em grupos
+  const idsAdicionais = (Array.isArray(p.adicionais) ? p.adicionais : []).filter(id => !idsEmGrupos.has(String(id)));
+  // Antes `filter(Boolean)` descartava só o inexistente. Agora o ESGOTADO
+  // também sai: o painel desliga um e ele some de todos os lanches de uma vez.
+  const adicionaisDisponiveis = idsAdicionais.map(id => _adicionaisCatalogo[id]).filter(_adicDisponivel);
+
+  const adicionaisHtml = adicionaisDisponiveis.length ? `
+    <div class="adicionais-section">
+      <div class="adicionais-title">Adicionais</div>
+      ${adicionaisDisponiveis.map(a => {
+        const qty = adicionaisModal[a.id] || 0;
+        const max = a.qtdMax || 10;
+        const pago = Number(a.preco || 0) > 0;
+        return `
+          <div class="adicional-row">
+            <div class="adicional-info">
+              <div class="adicional-nome">${a.nome}</div>
+              <div class="adicional-preco">${pago ? `+ R$ ${(a.preco).toFixed(2).replace('.',',')}` : 'Incluso'}</div>
+            </div>
+            <div class="adicional-qty">
+              <button class="qty-btn" onclick="changeAdicionalQty('${a.id}',-1)" ${qty===0?'disabled':''}>−</button>
+              <span class="qty-num">${qty}</span>
+              <button class="qty-btn" onclick="changeAdicionalQty('${a.id}',1)" ${qty>=max?'disabled':''}>+</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
+  // Preço: soma TODOS os selecionados (inclusos = 0, não somam)
+  const adicionaisTotal = Object.entries(adicionaisModal).reduce((s, [id, qty]) =>
+    s + (qty || 0) * (_adicionaisCatalogo[id]?.preco || 0), 0);
+  const totalModal = (p.preco + adicionaisTotal) * qtyModal;
+
+  // Validação: grupos obrigatórios que ainda não atingiram o mínimo
+  const pendentes = _gruposPendentes(p);
+  const podeAdd = pendentes.length === 0;
+  const emEdicao = _editCartIdx != null;
+  const btnLabel = !podeAdd
+    ? `Escolha: ${pendentes.join(', ')}`
+    : `${emEdicao ? 'Salvar alterações' : 'Adicionar ao carrinho'} · R$ ${totalModal.toFixed(2).replace('.',',')}`;
+
+  document.getElementById('productContent').innerHTML = `
+    ${imgHtml}
+    <div class="prod-modal-name">${p.nome}</div>
+    ${p.desc ? `<div class="prod-modal-desc">${p.desc}</div>` : ''}
+    <div class="prod-modal-price">R$ ${totalModal.toFixed(2).replace('.',',')}</div>
+    <div class="qty-big">
+      <button class="qty-btn" onclick="changeQtyModal(-1)">−</button>
+      <span class="qty-num">${qtyModal}</span>
+      <button class="qty-btn" onclick="changeQtyModal(1)">+</button>
+    </div>
+    ${gruposHtml}
+    ${adicionaisHtml}
+    <div class="form-group">
+      <label class="form-label">Observações (opcional)</label>
+      <textarea class="obs-input" placeholder="Ex: sem cebola, bem assada..." onchange="obsModal=this.value">${obsModal}</textarea>
+    </div>
+  `;
+  document.getElementById('productFooter').innerHTML = `
+    <button class="btn-main" onclick="${emEdicao ? 'salvarEdicaoCarrinho()' : 'addToCartFromModal()'}" ${podeAdd ? '' : 'disabled style="opacity:.5;cursor:not-allowed"'}>
+      ${btnLabel}
+    </button>
+    <button class="btn-secondary" onclick="closeProduct()">Cancelar</button>
+  `;
+}
+
+function changeAdicionalQty(id, d) {
+  const a = _adicionaisCatalogo[id];
+  if (!a) return;
+  const max = a.qtdMax || 10;
+  adicionaisModal[id] = Math.min(max, Math.max(0, (adicionaisModal[id] || 0) + d));
+  renderProductModal();
+}
+
+// ---- Grupos de opções (monte sua marmita) ----
+function _grupoRegraCardapio(g) {
+  const min = Math.max(0, Number(g.min) || 0), max = Math.max(1, Number(g.max) || 1);
+  if (min === max) return 'Escolha ' + min;
+  if (min > 0)     return 'Escolha ' + min + ' a ' + max;
+  return 'Escolha até ' + max;
+}
+
+// Grupos obrigatórios que ainda não atingiram o mínimo (retorna os nomes)
+function _gruposPendentes(p) {
+  const grupos = Array.isArray(p?.adicionaisGrupos) ? p.adicionaisGrupos : [];
+  const faltam = [];
+  grupos.forEach(g => {
+    const itens = (g.itens || []).map(id => _adicionaisCatalogo[id]).filter(Boolean);
+    if (!itens.length) return;
+    const min = (!!g.obrigatorio) ? Math.max(1, Number(g.min) || 0) : (Number(g.min) || 0);
+    if (min <= 0) return;
+    const count = itens.filter(a => (adicionaisModal[a.id] || 0) > 0).length;
+    if (count < min) faltam.push(g.nome || 'opção');
+  });
+  return faltam;
+}
+
+function _grupoById(gid) {
+  const grupos = Array.isArray(produtorModal?.adicionaisGrupos) ? produtorModal.adicionaisGrupos : [];
+  return grupos.find(g => String(g.id) === String(gid));
+}
+
+// Escolha única (radio): seleciona um item e zera os demais do grupo
+function selGrupoRadio(gid, id) {
+  const g = _grupoById(gid);
+  if (!g) return;
+  (g.itens || []).forEach(itId => { adicionaisModal[itId] = 0; });
+  adicionaisModal[id] = 1;
+  renderProductModal();
+}
+
+// Múltipla (checkbox): alterna respeitando o máximo do grupo
+function toggleGrupoCheck(gid, id) {
+  const g = _grupoById(gid);
+  if (!g) return;
+  const max = Math.max(1, Number(g.max) || 1);
+  if ((adicionaisModal[id] || 0) > 0) {
+    adicionaisModal[id] = 0;
+  } else {
+    const count = (g.itens || []).filter(itId => (adicionaisModal[itId] || 0) > 0).length;
+    if (count >= max) return; // impede ultrapassar o máximo
+    adicionaisModal[id] = 1;
+  }
+  renderProductModal();
+}
+
+function changeQtyModal(d) {
+  qtyModal = Math.max(1, qtyModal + d);
+  renderProductModal();
+}
+
+function addToCartFromModal() {
+  const p = produtorModal;
+  // bloqueia se algum grupo obrigatório não atingiu o mínimo
+  const pendentes = _gruposPendentes(p);
+  if (pendentes.length) { alert('Escolha as opções obrigatórias: ' + pendentes.join(', ')); return; }
+  // mapa item -> nome do grupo (para a cozinha ler agrupado)
+  const grupoDoItem = {};
+  (Array.isArray(p.adicionaisGrupos) ? p.adicionaisGrupos : []).forEach(g =>
+    (g.itens || []).forEach(id => { grupoDoItem[String(id)] = g.nome; }));
+  const adicionaisSelecionados = Object.entries(adicionaisModal)
+    .filter(([, qty]) => qty > 0)
+    .map(([id, qty]) => {
+      const a = _adicionaisCatalogo[id];
+      if (!a) return null;
+      const item = { id, nome: a.nome, preco: a.preco || 0, qty };
+      if (grupoDoItem[String(id)]) item.grupo = grupoDoItem[String(id)];
+      return item;
+    })
+    .filter(Boolean);
+  const temAdicionais = adicionaisSelecionados.length > 0;
+  const existing = !temAdicionais && cart.find(i => i.id === p.id && i.obs === obsModal && !(i.adicionais && i.adicionais.length));
+  if (existing) {
+    existing.qty += qtyModal;
+  } else {
+    cart.push({ id: p.id, nome: p.nome, preco: p.preco, qty: qtyModal, obs: obsModal, emoji: p.emoji, adicionais: adicionaisSelecionados });
+  }
+  updateCartBtn();
+  renderProducts();
+
+  const totalItens = cart.reduce((s, i) => s + i.qty, 0);
+  document.getElementById('productFooter').innerHTML = `
+    <div style="text-align:center;color:var(--success);font-weight:600;font-size:13px;margin-bottom:12px">
+      ✓ Adicionado! (${totalItens} item${totalItens !== 1 ? 's' : ''} no carrinho)
+    </div>
+    <button class="btn-secondary" onclick="closeProduct()">🛒 Continuar comprando</button>
+    <button class="btn-main" onclick="closeProduct();openCart()">✓ Confirmar pedido</button>
+  `;
+}
+
+// Salva a edição POR CIMA do mesmo item do carrinho (mesma linha) — não duplica.
+// Reaproveita exatamente a mesma montagem de adicionais do addToCartFromModal.
+function salvarEdicaoCarrinho() {
+  const p = produtorModal;
+  const idx = _editCartIdx;
+  if (idx == null || !cart[idx]) { closeProduct(); return; }
+  const pendentes = _gruposPendentes(p);
+  if (pendentes.length) { alert('Escolha as opções obrigatórias: ' + pendentes.join(', ')); return; }
+  const grupoDoItem = {};
+  (Array.isArray(p.adicionaisGrupos) ? p.adicionaisGrupos : []).forEach(g =>
+    (g.itens || []).forEach(id => { grupoDoItem[String(id)] = g.nome; }));
+  const adicionaisSelecionados = Object.entries(adicionaisModal)
+    .filter(([, qty]) => qty > 0)
+    .map(([id, qty]) => {
+      const a = _adicionaisCatalogo[id];
+      if (!a) return null;
+      const it = { id, nome: a.nome, preco: a.preco || 0, qty };
+      if (grupoDoItem[String(id)]) it.grupo = grupoDoItem[String(id)];
+      return it;
+    })
+    .filter(Boolean);
+  // ATUALIZA a mesma linha (preserva linhas distintas; recalcula preço pelo cartTotal/preço-da-linha)
+  cart[idx] = { id: p.id, nome: p.nome, preco: p.preco, qty: qtyModal, obs: obsModal, emoji: p.emoji, adicionais: adicionaisSelecionados };
+  updateCartBtn();
+  renderProducts();
+  closeProduct();            // fecha só o modal de produto; o carrinho continua aberto por baixo
+  checkoutStep = 1;
+  renderCartContent();       // volta pro carrinho com o item atualizado
+}
+
+function quickAdd(id) {
+  const p = CARDAPIO.find(x => String(x.id) === String(id));
+  if (!p) return;
+  const existing = cart.find(i => String(i.id) === String(id) && !(i.adicionais && i.adicionais.length));
+  if (existing) existing.qty++;
+  else cart.push({id: p.id, nome: p.nome, preco: p.preco, qty: 1, obs: '', emoji: p.emoji, adicionais: []});
+  updateCartBtn();
+  renderProducts();
+}
+
+function closeProduct() {
+  const _ovProd = document.getElementById('productOverlay');
+  _ovProd.classList.remove('show');
+  _ovProd.style.zIndex = '';   // volta ao z-index padrão (200)
+  _editCartIdx = null;   // sai do modo edição (item preservado se fechou sem salvar)
+  // só destrava o scroll se o carrinho NÃO estiver aberto por baixo (na edição, o carrinho continua aberto)
+  if (!document.getElementById('cartOverlay')?.classList.contains('show')) unlockBodyScroll();
+}
+
+// =================== CARRINHO ===================
+function updateCartBtn() {
+  const total = cart.reduce((s, i) => s + i.qty, 0);
+  const badge = document.getElementById('bnavBadge');
+  if (badge) { badge.textContent = total; badge.classList.toggle('show', total > 0); }
+  // marca o botão do nav como ativo quando há itens no carrinho
+  if (total > 0) document.getElementById('bnavCarrinho')?.classList.add('has-items');
+  _talherVerificar();
+  _ketchupVerificar();
+}
+
+// ── Talher descartável (Fred, 27/11/2026) ─────────────────────────────────────────────────────
+// Entrou item da categoria "Refeição" na sacola → pergunta UMA vez se quer talher descartável.
+// A resposta vale para o pedido todo (quantidade = nº de refeições) e vai na comanda (pedido.obs + pedido.talher).
+// Sem refeição na sacola, a resposta é esquecida (se voltar a pôr, pergunta de novo).
+let _talherResp = null;   // null = não perguntado · 'sim' · 'nao'
+function _ehRefeicao(id) {
+  const p = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find(x => String(x.id) === String(id));
+  return !!(p && /^refei/.test(String(p.categoria || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
+}
+function _qtdRefeicoes(lista) { return (lista || cart).reduce((s, i) => s + (_ehRefeicao(i.id) ? (i.qty || 1) : 0), 0); }
+function _talherVerificar() {
+  if (_qtdRefeicoes() === 0) { _talherResp = null; return; }
+  const ov = document.getElementById('talherOverlay');
+  if (_talherResp !== null || (ov && ov.classList.contains('show'))) return;
+  _talherAbrir();
+}
+function _talherAbrir() {
+  let ov = document.getElementById('talherOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'overlay'; ov.id = 'talherOverlay';
+    ov.style.cssText = 'z-index:1000;align-items:center;padding:0 1rem';
+    ov.innerHTML = '<div class="sheet" style="border-radius:20px;max-width:420px;text-align:center;animation:scaleIn .2s ease">'
+      + '<div style="font-size:3rem;line-height:1;margin:.25rem 0 .75rem">🍴</div>'
+      + '<div class="sheet-title" style="margin-bottom:.4rem">Precisa de talher descartável?</div>'
+      + '<p style="color:var(--text2);font-size:14px;margin:0 0 1.25rem">Mandamos garfo e faca junto com a sua refeição.</p>'
+      + '<button class="btn-main" onclick="_talherResponder(\'sim\')">Sim, mandar talher</button>'
+      + '<button class="btn-secondary" onclick="_talherResponder(\'nao\')">Não precisa</button></div>';
+    document.body.appendChild(ov);
+  }
+  ov.classList.add('show');
+}
+function _talherResponder(r) {
+  _talherResp = r;
+  const ov = document.getElementById('talherOverlay'); if (ov) ov.classList.remove('show');
+  const cs = document.getElementById('cartContent');
+  if (cs && typeof checkoutStep !== 'undefined' && checkoutStep === 1 && document.getElementById('cartOverlay')?.classList.contains('show')) renderCartContent();
+  _ketchupVerificar();
+}
+// Linha da sacola (etapa 1) para conferir/trocar a resposta.
+function _talherLinhaSacola() {
+  const n = _qtdRefeicoes(); if (!n) return '';
+  const txt = _talherResp === 'sim' ? 'Sim, mandar talher' : _talherResp === 'nao' ? 'Não precisa' : 'Não respondido';
+  return '<div onclick="_talherAbrir()" style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin:10px 0;border:1px solid var(--border, #333);border-radius:12px;cursor:pointer">'
+    + '<span style="font-size:1.3rem">🍴</span><div style="flex:1;font-size:14px"><b>Talher descartável</b><div style="font-size:12px;color:var(--text2)">' + txt + '</div></div>'
+    + '<span style="font-size:12px;color:var(--orange);font-weight:600">trocar</span></div>';
+}
+// Campos que vão no pedido (só quando há refeição e o cliente respondeu).
+function _talherCampos(itens) {
+  const n = _qtdRefeicoes(itens);
+  if (!n || _talherResp === null) return {};
+  return _talherResp === 'sim'
+    ? { talher: true, talherQtd: n, obs: 'TALHER DESCARTÁVEL: SIM (' + n + ')' }
+    : { talher: false, obs: 'TALHER DESCARTÁVEL: NÃO' };
+}
+
+// ── Ketchup sachê (Fred, 05/12/2026) — mesmo desenho do talher ────────────────────────────────
+// Entrou lanche (categoria "Burger") na sacola → pergunta UMA vez se quer ketchup sachê.
+// Vale para o pedido todo (quantidade = nº de lanches) e vai na comanda (pedido.obs + pedido.ketchup).
+// Sem lanche na sacola, a resposta é esquecida. Se a pergunta do talher estiver aberta, espera ela.
+// SÓ a Joey (o sachê é da operação dela; os outros restaurantes não veem a pergunta).
+let _ketchupResp = null;   // null = não perguntado · 'sim' · 'nao'
+function _ehLanche(id) {
+  if (typeof slug !== 'undefined' && slug !== 'joey') return false;
+  const p = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find(x => String(x.id) === String(id));
+  return !!(p && /^burger/.test(String(p.categoria || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
+}
+function _qtdLanches(lista) { return (lista || cart).reduce((s, i) => s + (_ehLanche(i.id) ? (i.qty || 1) : 0), 0); }
+function _ketchupVerificar() {
+  if (_qtdLanches() === 0) { _ketchupResp = null; return; }
+  const ov = document.getElementById('ketchupOverlay');
+  if (_ketchupResp !== null || (ov && ov.classList.contains('show'))) return;
+  if (document.getElementById('talherOverlay')?.classList.contains('show')) return;
+  _ketchupAbrir();
+}
+function _ketchupAbrir() {
+  let ov = document.getElementById('ketchupOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'overlay'; ov.id = 'ketchupOverlay';
+    ov.style.cssText = 'z-index:1000;align-items:center;padding:0 1rem';
+    ov.innerHTML = '<div class="sheet" style="border-radius:20px;max-width:420px;text-align:center;animation:scaleIn .2s ease">'
+      + '<div style="font-size:3rem;line-height:1;margin:.25rem 0 .75rem">🍅</div>'
+      + '<div class="sheet-title" style="margin-bottom:.4rem">Quer ketchup sachê?</div>'
+      + '<p style="color:var(--text2);font-size:14px;margin:0 0 1.25rem">Mandamos junto com o seu lanche.</p>'
+      + '<button class="btn-main" onclick="_ketchupResponder(\'sim\')">Sim, mandar ketchup</button>'
+      + '<button class="btn-secondary" onclick="_ketchupResponder(\'nao\')">Não precisa</button></div>';
+    document.body.appendChild(ov);
+  }
+  ov.classList.add('show');
+}
+function _ketchupResponder(r) {
+  _ketchupResp = r;
+  const ov = document.getElementById('ketchupOverlay'); if (ov) ov.classList.remove('show');
+  const cs = document.getElementById('cartContent');
+  if (cs && typeof checkoutStep !== 'undefined' && checkoutStep === 1 && document.getElementById('cartOverlay')?.classList.contains('show')) renderCartContent();
+}
+function _ketchupLinhaSacola() {
+  const n = _qtdLanches(); if (!n) return '';
+  const txt = _ketchupResp === 'sim' ? 'Sim, mandar ketchup' : _ketchupResp === 'nao' ? 'Não precisa' : 'Não respondido';
+  return '<div onclick="_ketchupAbrir()" style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin:10px 0;border:1px solid var(--border, #333);border-radius:12px;cursor:pointer">'
+    + '<span style="font-size:1.3rem">🍅</span><div style="flex:1;font-size:14px"><b>Ketchup sachê</b><div style="font-size:12px;color:var(--text2)">' + txt + '</div></div>'
+    + '<span style="font-size:12px;color:var(--orange);font-weight:600">trocar</span></div>';
+}
+function _ketchupCampos(itens) {
+  const n = _qtdLanches(itens);
+  if (!n || _ketchupResp === null) return {};
+  return _ketchupResp === 'sim' ? { ketchup: true, ketchupQtd: n } : { ketchup: false };
+}
+// Talher + ketchup juntos no pedido; o `obs` do pedido leva as duas respostas (uma não apaga a outra).
+function _perguntasCampos(itens) {
+  const t = _talherCampos(itens), k = _ketchupCampos(itens);
+  const obs = [t.obs, k.ketchup === true ? 'KETCHUP SACHÊ: SIM (' + k.ketchupQtd + ')' : k.ketchup === false ? 'KETCHUP SACHÊ: NÃO' : ''].filter(Boolean).join(' · ');
+  const r = { ...t, ...k };
+  if (obs) r.obs = obs; else delete r.obs;
+  return r;
+}
+
+// ── PREÇO CANÔNICO DO ITEM (mesma fórmula do painel/garçom/NFC-e) ────────────
+// Unitário = preço base + adicionais (preço × qty do adicional). Único lugar que
+// define quanto vale um item — todo total sai daqui.
+function precoUnitario(item) {
+  if (!item) return 0;
+  const base = Number(item.preco != null ? item.preco : item.price) || 0;
+  const adics = (item.adicionais || []).reduce(
+    (s, a) => s + (Number(a && a.preco) || 0) * (Number(a && a.qty != null ? a.qty : 1) || 0), 0);
+  return base + adics;
+}
+function totalItem(item)   { return precoUnitario(item) * (Number(item && item.qty) || 1); }
+function subtotalItens(is) { return (is || []).reduce((s, i) => s + totalItem(i), 0); }
+
+function cartTotal() {
+  return subtotalItens(cart);
+}
+
+function openCart() {
+  if (!estaAberto()) {
+    alert(`⛔ ${proximoAbertura()}`);
+    return;
+  }
+  checkoutStep = 1;
+  renderCartContent();
+  document.getElementById('cartOverlay').classList.add('show');
+  lockBodyScroll();
+}
+
+function closeCart() {
+  document.getElementById('cartOverlay').classList.remove('show');
+  unlockBodyScroll();
+}
+
+function renderCartContent() {
+  const sheet = document.getElementById('cartContent');
+  if (checkoutStep === 1) renderStepCart(sheet);
+  else if (checkoutStep === 2) renderStepDados(sheet);
+  else if (checkoutStep === 3) renderStepPagamento(sheet);
+  else if (checkoutStep === 4) renderStepSucesso(sheet);
+}
+
+// STEP 1: CARRINHO
+function renderStepCart(el) {
+  if (cart.length === 0) {
+    el.innerHTML = `
+      <div class="sheet-title">Seu Carrinho</div>
+      <div style="text-align:center;padding:2rem;color:var(--text3);">
+        <div style="font-size:3rem;margin-bottom:1rem;">🛒</div>
+        <p>Seu carrinho está vazio.<br>Adicione itens do cardápio!</p>
+      </div>
+      <button class="btn-secondary" onclick="closeCart()">← Voltar ao cardápio</button>
+    `;
+    return;
+  }
+  const itens = cart.map((i, idx) => {
+    const adicionaisHtml = (i.adicionais || []).filter(a => a.qty > 0).map(a =>
+      `<div style="font-size:11px;color:var(--text2)">+ ${a.qty}x ${a.nome}</div>`
+    ).join('');
+    return `
+    <div class="cart-item">
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer" onclick="openProduct('${i.id}', ${idx})" title="Tocar para editar quantidade e adicionais">
+        <span style="font-size:1.3rem">${i.emoji}</span>
+        <div style="flex:1;min-width:0">
+          <div class="cart-item-name">${i.nome} <span style="font-size:10px;color:var(--orange);font-weight:600">✏️ editar</span></div>
+          ${adicionaisHtml}
+          ${i.obs ? `<div style="font-size:11px;color:var(--text3)">📝 ${i.obs}</div>` : ''}
+        </div>
+      </div>
+      <div class="qty-ctrl">
+        <button class="qty-btn" onclick="changeCartQty('${i.id}',-1)">−</button>
+        <span class="qty-num">${i.qty}</span>
+        <button class="qty-btn" onclick="changeCartQty('${i.id}',1)">+</button>
+      </div>
+      <div class="cart-item-price">R$ ${totalItem(i).toFixed(2).replace('.',',')}</div>
+    </div>
+  `;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="steps">
+      <div class="step done"></div><div class="step"></div><div class="step"></div>
+    </div>
+    <div class="step-label">Etapa 1 de 3 — Revisar pedido</div>
+    <div class="sheet-title">Seu Carrinho 🛒</div>
+    ${itens}
+    ${_talherLinhaSacola()}
+    ${_ketchupLinhaSacola()}
+    <div class="cart-total">
+      <span>Total</span>
+      <span>R$ ${cartTotal().toFixed(2).replace('.',',')}</span>
+    </div>
+    <button class="btn-main" onclick="goStep(2)">Continuar →</button>
+    <button class="btn-secondary" onclick="closeCart()">← Continuar comprando</button>
+  `;
+}
+
+function changeCartQty(id, d) {
+  const i = cart.find(x => String(x.id) === String(id));
+  if (!i) return;
+  i.qty += d;
+  if (i.qty <= 0) cart = cart.filter(x => x !== i);
+  updateCartBtn();
+  renderProducts();
+  renderCartContent();
+}
+
+// Endereço de entrega salvo por tenant (isolado por slug)
+function _enderecoSalvo() {
+  try { return JSON.parse(localStorage.getItem('joey_endereco_' + slug) || 'null'); }
+  catch(e) { return null; }
+}
+
+// PARTE 2 — pré-preenchimento via token do WhatsApp. Resolve ?t= (ou token salvo no
+// localStorage) → nome+endereço por uma Cloud Function (server-side; o anônimo não lê
+// tokens/clientes direto). Grava no MESMO localStorage que o checkout já lê → totalmente
+// editável e o "Entregar em outro endereço?" (limparEndereco) continua funcionando.
+// Telefone verificado do WhatsApp (via token): quando o nº real vem do bot, o campo é preenchido + travado.
+let _telVerificado = false;
+function _fmtTelBR(d) {
+  d = String(d || '').replace(/\D/g, '');
+  if (d.length > 11 && d.slice(0, 2) === '55') d = d.slice(2); // tira código país, se vier
+  if (d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+  if (d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+  return d;
+}
+// "usar outro número": destrava o campo pra edição manual (caso raro) sem re-renderizar (preserva o resto)
+function _usarOutroTelefone() {
+  _telVerificado = false;
+  const campo = document.getElementById('fTel');
+  if (campo) { campo.readOnly = false; campo.value = ''; campo.focus(); }
+  const wrap = document.getElementById('telVerificadoWrap');
+  if (wrap) wrap.style.display = 'none';
+}
+
+// Toast curto (usado quando chega um carrinho montado pela IA do WhatsApp)
+function _toastCarrinhoIA(msg) {
+  try {
+    const t = document.createElement('div');
+    t.textContent = msg || 'Pedido do WhatsApp carregado!';
+    t.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:9999;'
+      + 'background:#E87722;color:#fff;padding:12px 18px;border-radius:24px;font-size:14px;font-weight:600;'
+      + 'box-shadow:0 6px 20px rgba(0,0,0,.35);max-width:90vw;text-align:center;opacity:0;transition:opacity .25s';
+    document.body.appendChild(t);
+    requestAnimationFrame(() => { t.style.opacity = '1'; });
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, 3500);
+  } catch (e) {}
+}
+
+async function _resolverTokenEndereco() {
+  try {
+    const lsKey = 'joey_linktoken_' + slug;
+    let token = '';
+    try { token = new URLSearchParams(location.search).get('t') || ''; } catch(e){}
+    if (token) { try { localStorage.setItem(lsKey, token); } catch(e){} }     // veio do link → memoriza
+    else { try { token = localStorage.getItem(lsKey) || ''; } catch(e){} }     // visita seguinte sem ?t=
+    if (!token) return;                                                        // sem token → digita tudo (atual)
+
+    const resp = await fetch(_CF_RESOLVE_TOKEN, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, token })
+    });
+    const data = await resp.json().catch(() => null);
+    if (!data || !data.ok) return;
+
+    // Nome — não sobrescreve o que o cliente já tem
+    if (data.nome) {
+      if (!clienteData) clienteData = {};
+      if (!clienteData.nome) clienteData.nome = data.nome;
+      try {
+        const cli = JSON.parse(localStorage.getItem('joey_cliente') || 'null') || {};
+        if (!cli.nome) { cli.nome = data.nome; localStorage.setItem('joey_cliente', JSON.stringify(cli)); }
+      } catch(e){}
+    }
+    // Endereço — COMPLEMENTA o localStorage atual (campo a campo; mantém o que já houver no device)
+    if (data.endereco) {
+      const e = data.endereco;
+      const atual = _enderecoSalvo() || {};
+      const novo = {
+        rua:    atual.rua    || e.rua    || '',
+        numero: atual.numero || e.numero || '',
+        comp:   atual.comp   || e.comp   || '',
+        ref:    atual.ref    || e.ref    || '',
+        bairro: atual.bairro || e.bairro || '',
+      };
+      try { localStorage.setItem('joey_endereco_' + slug, JSON.stringify(novo)); } catch(e){}
+    }
+    // Telefone verificado do WhatsApp — número real (10-13 díg) ou '' (@lid sem número). '' → não mexe no campo.
+    if (typeof data.telefone === 'string' && data.telefone) {
+      const telFmt = _fmtTelBR(data.telefone);
+      if (telFmt) {
+        _telVerificado = true;
+        if (!clienteData) clienteData = {};
+        clienteData.tel = telFmt;   // número do WhatsApp tem prioridade (é o verificado do cliente)
+        try {
+          const cli = JSON.parse(localStorage.getItem('joey_cliente') || 'null') || {};
+          cli.tel = telFmt; localStorage.setItem('joey_cliente', JSON.stringify(cli));
+        } catch(e){}
+      }
+    }
+    // Carrinho montado pela IA no WhatsApp (Fase 2 Opção B) — vem no MESMO retorno do token.
+    // Injeta UMA vez, só se o carrinho local estiver vazio (não duplica em reload). A estrutura
+    // do item já é idêntica à do cart[] do site (id/nome/preco/qty/obs/emoji/adicionais).
+    try {
+      const _iaItens = (data.carrinho && Array.isArray(data.carrinho.itens)) ? data.carrinho.itens : [];
+      console.log('[carrinho IA] recebido do WhatsApp:', _iaItens.length, 'item(ns) | cart local:', cart.length);
+      if (_iaItens.length && cart.length === 0) {
+        _iaItens.forEach(it => {
+          cart.push({
+            id: it.id,
+            nome: it.nome,
+            preco: Number(it.preco) || 0,
+            qty: Number(it.qty) || 1,
+            obs: it.obs || '',
+            emoji: it.emoji || '🍽️',
+            adicionais: Array.isArray(it.adicionais) ? it.adicionais : []
+          });
+        });
+        if (typeof updateCartBtn === 'function') updateCartBtn();
+        if (typeof renderProducts === 'function') renderProducts();
+        // Abre a SACOLA automaticamente p/ o cliente VER o pedido carregado (sem ser silencioso).
+        // Mostra a sacola direto (sem o guard de loja fechada do openCart) — só exibir os itens.
+        try {
+          checkoutStep = 1;
+          if (typeof renderCartContent === 'function') renderCartContent();
+          const _ov = document.getElementById('cartOverlay');
+          if (_ov) { _ov.classList.add('show'); if (typeof lockBodyScroll === 'function') lockBodyScroll(); }
+        } catch (e2) { console.warn('[carrinho IA] abrir sacola falhou:', e2); }
+        _toastCarrinhoIA('Pedido do WhatsApp carregado! 🛒');
+        console.log('[carrinho IA] injetado:', cart.length, 'item(ns) no carrinho');
+      } else if (_iaItens.length) {
+        console.log('[carrinho IA] cart local NÃO vazio — injeção pulada (evita duplicar)');
+      }
+    } catch (e) { console.warn('[carrinho IA]', e); }
+
+    // Se o cliente já está na etapa de dados, re-renderiza pra refletir (campos editáveis)
+    if (checkoutStep === 2 && typeof renderCartContent === 'function') {
+      try { renderCartContent(); } catch(e){}
+    }
+  } catch (e) { console.warn('[token endereço]', e); }
+}
+
+function _salvarEnderecoTenant() {
+  if (!clienteData || !clienteData.rua) return;
+  try {
+    localStorage.setItem('joey_endereco_' + slug, JSON.stringify({
+      rua:    clienteData.rua    || '',
+      numero: clienteData.numero || '',
+      bairro: clienteData.bairro || '',
+      comp:   clienteData.comp   || '',
+      ref:    clienteData.ref    || ''
+    }));
+  } catch(e) {}
+}
+
+// ── LOCALIZAÇÃO DO CLIENTE (GPS do celular) ──────────────────────────────────
+// Endereço digitado em Cachoeiras de Macacu geocodifica errado com frequência e o entregador se
+// perde. O cliente que está no local pode mandar a coordenada do celular JUNTO com o endereço:
+//   - NÃO substitui o endereço (o entregador lê o endereço; a coordenada vai pro mapa e pra rota);
+//   - campos PRÓPRIOS no pedido (gpsLat/gpsLng/gpsPrecisaoM/gpsEm), nunca os geo* da geocodificação —
+//     o entregador precisa saber de onde veio cada um;
+//   - negou, falhou, demorou → o pedido segue normal, sem coordenada. Nunca trava.
+// ⚠️ Fica SÓ nesta variável, para ESTE pedido: o clienteData vai pro localStorage e é reusado no
+// próximo pedido — a coordenada de hoje não pode virar a entrega de amanhã.
+let _gpsEntrega = null; // { lat, lng, precisaoM, em }
+const GPS_PRECISAO_MAX_M = 100; // pior que isso é IP/Wi-Fi (computador), não GPS — erro de quilômetros
+const GPS_RAIO_LOJA_KM   = 10;  // mesmo raio da geocodificação: longe disso, o cliente não está no local
+function _distKmGps(a, b) {
+  const dLat = (a.lat - b.lat) * 111.32, dLng = (a.lng - b.lng) * 111.32 * Math.cos(a.lat * Math.PI / 180);
+  return Math.sqrt(dLat * dLat + dLng * dLng);
+}
+function _gpsMsg(html) { const el = document.getElementById('gpsMsg'); if (el) el.innerHTML = html; }
+function usarMinhaLocalizacao() {
+  const btn = document.getElementById('gpsBtn');
+  if (!navigator.geolocation) return;
+  if (btn) { btn.disabled = true; btn.textContent = '📍 Buscando sua localização...'; }
+  const voltar = (msg) => {   // falhou: botão volta, pedido segue normal
+    _gpsEntrega = null;
+    if (btn) { btn.disabled = false; btn.textContent = '📍 Estou no local — usar minha localização'; }
+    _gpsMsg(msg);
+  };
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const c = pos.coords, precisaoM = Math.round(c.accuracy || 0);
+    if (!precisaoM || precisaoM > GPS_PRECISAO_MAX_M) {
+      return voltar(`A localização veio imprecisa (±${precisaoM || '?'} m) — seguimos pelo endereço digitado.`);
+    }
+    if (CONFIG.lojaLat != null && _distKmGps({ lat: c.latitude, lng: c.longitude }, { lat: CONFIG.lojaLat, lng: CONFIG.lojaLng }) > GPS_RAIO_LOJA_KM) {
+      return voltar('Sua localização está fora da área de entrega — seguimos pelo endereço digitado.');
+    }
+    _gpsEntrega = { lat: c.latitude, lng: c.longitude, precisaoM, em: Date.now() };
+    if (btn) btn.textContent = '📍 Localização capturada';
+    _gpsMsg(`<span class="gps-ok">✓ Localização capturada (±${precisaoM} m)</span>`);
+  }, () => {
+    voltar('Sem problema — seu pedido segue normal pelo endereço.');
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+
+function limparEndereco() {
+  _gpsEntrega = null;   // outro endereço → a coordenada capturada não vale pra ele
+  const gb = document.getElementById('gpsBtn');
+  if (gb) { gb.disabled = false; gb.textContent = '📍 Estou no local — usar minha localização'; }
+  _gpsMsg('Ajuda o entregador a te achar. Use se você está no endereço da entrega agora.');
+  ['fRua','fNumero','fComp','fRef'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  const sn = document.getElementById('fSemNumero');
+  if (sn) sn.checked = false;
+  const num = document.getElementById('fNumero');
+  if (num) { num.disabled = false; num.style.opacity = ''; }
+  const fb = document.getElementById('fBairro');
+  if (fb) fb.value = '';
+  bairroSelecionado = null;
+  const taxaInfo = document.getElementById('taxaInfo');
+  if (taxaInfo) taxaInfo.style.display = 'none';
+}
+
+// "Sem número": desabilita o campo Número (gravará "S/N"); desmarcado, volta a exigir número
+function onSemNumero(cb) {
+  const num = document.getElementById('fNumero');
+  if (!num) return;
+  if (cb.checked) { num.value = ''; num.disabled = true; num.style.opacity = '.5'; }
+  else { num.disabled = false; num.style.opacity = ''; num.focus(); }
+}
+
+// STEP 2: DADOS DO CLIENTE
+function renderStepDados(el) {
+  const _mesaNum = sessionStorage.getItem('mesaAtiva');
+  if (_mesaNum && !tipoEntrega) tipoEntrega = 'local';
+  // O dono pode ter desligado a forma que estava escolhida (ou a loja só oferecer uma).
+  _ajustarTipoEntrega(_mesaNum);
+  const c = clienteData || {};
+  const cEnd = _enderecoSalvo() || {};
+  // `ativo !== false` = o restaurante esta entregando la agora. Bairro antigo nao
+  // tem o campo e continua valendo.
+  const _bairroOn = (b) => b && b.ativo !== false;
+  let _bairroSalvoPausado = null;
+  if (!bairroSelecionado && cEnd.bairro && CONFIG.bairros) {
+    const bMatch = CONFIG.bairros.find(b => b.nome === cEnd.bairro);
+    // Cliente que SEMPRE pediu daquele bairro nao pode ter o endereco salvo
+    // re-selecionado em silencio quando a loja pausou a entrega la.
+    if (bMatch && _bairroOn(bMatch)) bairroSelecionado = { nome: bMatch.nome, taxa: bMatch.taxa };
+    else if (bMatch) _bairroSalvoPausado = bMatch.nome;
+  }
+  const temBairros = CONFIG.bairros && CONFIG.bairros.length > 0;
+  const _numSalvo = cEnd.numero || c.numero || '';
+  const _semNum   = _numSalvo === 'S/N';
+  // Bairro pausado NAO some da lista: aparece desabilitado e dizendo por que.
+  // Sumir faria o cliente procurar o proprio bairro sem entender a ausencia.
+  const bairroOpts = temBairros
+    ? CONFIG.bairros.map(b =>
+        _bairroOn(b)
+          ? `<option value="${b.nome}" data-taxa="${b.taxa}" ${bairroSelecionado?.nome===b.nome?'selected':''}>
+          ${b.nome} — R$ ${Number(b.taxa).toFixed(2).replace('.',',')}
+        </option>`
+          : `<option value="${b.nome}" disabled style="color:#999">
+          ${b.nome} — sem entrega no momento
+        </option>`
+      ).join('')
+    : '';
+
+  el.innerHTML = `
+    <div class="steps">
+      <div class="step done"></div><div class="step done"></div><div class="step"></div>
+    </div>
+    <div class="step-label">Etapa 2 de 3 — Seus dados</div>
+    <div class="sheet-title">Seus Dados 👤</div>
+    ${_mesaNum ? `<div class="info-note" style="margin-bottom:4px">🍽️ Você está na <strong>Mesa ${_mesaNum}</strong></div>` : ''}
+    ${clienteData ? `<div class="info-note">ℹ️ Encontramos seus dados salvos! Confirme ou edite abaixo.</div>` : ''}
+    ${_bairroSalvoPausado ? `<div class="info-note" style="border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.10)">⚠️ No momento não estamos entregando em <strong>${_bairroSalvoPausado}</strong>. Escolha outro bairro ou peça para retirada.</div>` : ''}
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Nome completo *</label>
+        <input class="form-input" id="fNome" placeholder="Seu nome" value="${c.nome||''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">WhatsApp *</label>
+        <input class="form-input" id="fTel" placeholder="(00) 00000-0000" value="${c.tel||''}" type="tel"${_telVerificado ? ' readonly' : ''}>
+        ${_telVerificado ? `<div id="telVerificadoWrap" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px">
+          <span style="font-size:12px;color:#22c55e;font-weight:700">✓ número do seu WhatsApp</span>
+          <a onclick="_usarOutroTelefone()" style="font-size:12px;color:var(--text2);cursor:pointer;text-decoration:underline">usar outro número</a>
+        </div>` : ''}
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Tipo de entrega *</label>
+      ${(() => {
+        const op = _opcoesEntrega(_mesaNum);
+        const cols = (_mesaNum || op.length === 2) ? 'grid-template-columns:1fr 1fr' : '';
+        return `<div class="delivery-grid" style="${cols}">` + op.map(o => `
+          <div class="delivery-option ${tipoEntrega === o.key ? 'selected' : ''}" onclick="setEntrega('${o.key}')">
+            <span class="del-icon">${o.icon}</span>
+            <span class="del-name">${o.nome}</span>
+          </div>`).join('') + '</div>';
+      })()}
+    </div>
+    <div id="enderecoFields" style="display:${tipoEntrega==='delivery'?'block':'none'}">
+      <div class="form-group">
+        <label class="form-label">Rua *</label>
+        <input class="form-input" id="fRua" placeholder="Rua das Flores" value="${cEnd.rua||c.rua||''}">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Número *</label>
+          <input class="form-input" id="fNumero" placeholder="123" value="${_semNum?'':_numSalvo}" ${_semNum?'disabled':''}>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);margin-top:6px;cursor:pointer">
+            <input type="checkbox" id="fSemNumero" onchange="onSemNumero(this)" ${_semNum?'checked':''} style="width:auto;margin:0"> Sem número
+          </label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Complemento</label>
+          <input class="form-input" id="fComp" placeholder="Apto 2, fundos..." value="${cEnd.comp||c.comp||''}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Ponto de referência *</label>
+        <input class="form-input" id="fRef" placeholder="Próximo ao mercado X..." value="${cEnd.ref||c.ref||''}">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bairro *</label>
+        ${temBairros
+          ? `<select class="form-input" id="fBairro" onchange="onBairroChange(this)">
+              <option value="">Selecione seu bairro...</option>
+              ${bairroOpts}
+            </select>`
+          : `<input class="form-input" id="fBairro" placeholder="Centro" value="${cEnd.bairro||c.bairro||''}">`
+        }
+      </div>
+      ${temBairros && bairroSelecionado ? `
+        <div class="info-note" id="taxaInfo">
+          🛵 Taxa de entrega para <strong>${bairroSelecionado.nome}</strong>:
+          <strong>R$ ${Number(bairroSelecionado.taxa).toFixed(2).replace('.',',')}</strong>
+        </div>` : temBairros ? `<div class="info-note" id="taxaInfo" style="display:none"></div>` : ''}
+      ${navigator.geolocation ? `
+      <div class="gps-box">
+        <button type="button" class="gps-btn" id="gpsBtn" onclick="usarMinhaLocalizacao()"${_gpsEntrega ? ' disabled' : ''}>📍 Estou no local — usar minha localização</button>
+        <div class="gps-sub" id="gpsMsg">${_gpsEntrega
+          ? `<span class="gps-ok">✓ Localização capturada (±${_gpsEntrega.precisaoM} m)</span>`
+          : 'Ajuda o entregador a te achar. Use se você está no endereço da entrega agora.'}</div>
+      </div>` : ''}
+      <div style="text-align:right;margin-top:-4px">
+        <a onclick="limparEndereco()" style="font-size:12px;color:var(--orange);cursor:pointer;text-decoration:underline">Entregar em outro endereço?</a>
+      </div>
+    </div>
+    ${CONFIG.pedidoMinimo > 0 ? `<div id="minimoWarning" style="${tipoEntrega==='delivery'&&cartTotal()<CONFIG.pedidoMinimo?'':'display:none;'}background:rgba(255,107,53,.12);border:1px solid rgba(255,107,53,.35);border-radius:10px;padding:12px 14px;font-size:13px;color:#ff6b35;margin-bottom:12px">⚠️ Valor mínimo para delivery é R$ ${CONFIG.pedidoMinimo.toFixed(2).replace('.',',')}. Seu carrinho: R$ ${cartTotal().toFixed(2).replace('.',',')}</div>` : '<div id="minimoWarning" style="display:none"></div>'}
+    <button class="btn-main" onclick="confirmarDados()">Continuar →</button>
+    <button class="btn-secondary" onclick="goStep(1)">← Voltar</button>
+  `;
+}
+
+function onBairroChange(sel) {
+  const opt = sel.options[sel.selectedIndex];
+  if (opt.value) {
+    bairroSelecionado = { nome: opt.value, taxa: parseFloat(opt.dataset.taxa) || 0 };
+    const info = document.getElementById('taxaInfo');
+    if (info) {
+      info.style.display = 'block';
+      info.innerHTML = `🛵 Taxa de entrega para <strong>${bairroSelecionado.nome}</strong>: <strong>R$ ${bairroSelecionado.taxa.toFixed(2).replace('.',',')}</strong>`;
+    }
+  } else {
+    bairroSelecionado = null;
+    const info = document.getElementById('taxaInfo');
+    if (info) info.style.display = 'none';
+  }
+}
+
+// Quais formas de atendimento a loja oferece AGORA (config/loja.modos, do painel).
+// Campo ausente = ligado — loja que nunca mexeu nisso segue com as três.
+function _modosAtivos() {
+  const m = CONFIG.modos || {};
+  return { delivery: m.delivery !== false, retirada: m.retirada !== false, local: m.local !== false };
+}
+// As opções que aparecem no checkout, na ordem. Com mesa (QR na mesa) o cliente já
+// está dentro da loja: delivery não faz sentido ali.
+function _opcoesEntrega(mesa) {
+  const on = _modosAtivos();
+  const todas = mesa
+    ? [{ key: 'local', icon: '🍽️', nome: 'No local' }, { key: 'retirada', icon: '🥡', nome: 'Para levar' }]
+    : [{ key: 'delivery', icon: '🛵', nome: 'Delivery' },
+       { key: 'retirada', icon: '🏠', nome: 'Retirada' },
+       { key: 'local',    icon: '🍽️', nome: 'No local' }];
+  const ativas = todas.filter(o => on[o.key]);
+  // Trava de segurança: se tudo foi desligado, mostra tudo. Ficar sem nenhuma opção
+  // deixaria o cliente com o carrinho pronto e sem botão pra finalizar.
+  return ativas.length ? ativas : todas;
+}
+// O tipo escolhido ainda existe? Senão, cai na primeira opção disponível.
+function _ajustarTipoEntrega(mesa) {
+  const op = _opcoesEntrega(mesa);
+  if (!op.some(o => o.key === tipoEntrega)) {
+    tipoEntrega = op[0].key;
+    if (tipoEntrega !== 'delivery') { bairroSelecionado = null; _gpsEntrega = null; }
+  }
+}
+
+function setEntrega(tipo) {
+  tipoEntrega = tipo;
+  document.getElementById('enderecoFields').style.display = tipo==='delivery' ? 'block' : 'none';
+  document.querySelectorAll('.delivery-option').forEach(el => el.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  if (tipo !== 'delivery') { bairroSelecionado = null; _gpsEntrega = null; }
+  _atualizarMinimoWarning();
+}
+
+function _atualizarMinimoWarning() {
+  const warn = document.getElementById('minimoWarning');
+  if (!warn) return;
+  const minimo = CONFIG.pedidoMinimo || 0;
+  warn.style.display = (minimo > 0 && tipoEntrega === 'delivery' && cartTotal() < minimo) ? '' : 'none';
+  if (warn.style.display === '')
+    warn.innerHTML = `⚠️ Valor mínimo para delivery é R$ ${minimo.toFixed(2).replace('.',',')}. Seu carrinho: R$ ${cartTotal().toFixed(2).replace('.',',')}`;
+}
+
+function confirmarDados() {
+  const nome = document.getElementById('fNome').value.trim();
+  const tel  = document.getElementById('fTel').value.trim();
+  if (!nome || !tel) { alert('Por favor, preencha seu nome e WhatsApp.'); return; }
+  if (!tipoEntrega)  { alert('Selecione o tipo de entrega.'); return; }
+  if (tipoEntrega === 'delivery') {
+    const minimo = CONFIG.pedidoMinimo || 0;
+    if (minimo > 0 && cartTotal() < minimo) {
+      _atualizarMinimoWarning();
+      alert(`Valor mínimo para delivery é R$ ${minimo.toFixed(2).replace('.',',')}.\nAdicione mais itens ao carrinho.`);
+      return;
+    }
+    const rua    = document.getElementById('fRua').value.trim();
+    const semNum = document.getElementById('fSemNumero')?.checked;
+    const numero = semNum ? 'S/N' : (document.getElementById('fNumero')?.value.trim() || '');
+    const fBairro = document.getElementById('fBairro');
+    const bairro  = fBairro ? fBairro.value.trim() : '';
+    const ref     = document.getElementById('fRef').value.trim();
+    if (!rua)    { alert('Por favor, preencha a rua.'); return; }
+    if (!numero) { alert('Por favor, preencha o número (ou marque "Sem número").'); return; }
+    if (!bairro) { alert('Por favor, selecione o bairro.'); return; }
+    // O <option disabled> e so a tela — quem manda o pedido por outro caminho
+    // passaria direto. A taxa do bairro pausado tambem nao vale mais.
+    const _bSel = (CONFIG.bairros || []).find(b => b.nome === bairro);
+    if (_bSel && _bSel.ativo === false) {
+      alert(`No momento não estamos entregando em ${bairro}. Escolha outro bairro ou peça para retirada.`);
+      return;
+    }
+    if (!ref)    { alert('Por favor, preencha o ponto de referência (ajuda o entregador a achar).'); return; }
+    // Se bairroSelecionado ainda não foi definido (digitação livre sem lista)
+    if (!bairroSelecionado && CONFIG.bairros.length === 0) {
+      bairroSelecionado = { nome: bairro, taxa: CONFIG.taxa };
+    }
+    clienteData = {
+      nome, tel, rua, numero,
+      bairro: bairroSelecionado ? bairroSelecionado.nome : bairro,
+      taxaBairro: bairroSelecionado ? bairroSelecionado.taxa : CONFIG.taxa,
+      comp: document.getElementById('fComp').value.trim(),
+      ref:  ref
+    };
+  } else {
+    bairroSelecionado = null;
+    clienteData = { nome, tel };
+    if (tipoEntrega === 'local') clienteData.mesa = sessionStorage.getItem('mesaAtiva') || document.getElementById('fMesa')?.value.trim() || '';
+  }
+  try{ localStorage.setItem('joey_cliente', JSON.stringify(clienteData)); }catch(e){}
+  salvarCarrinhoAbandonado(clienteData);
+  goStep(3);
+}
+
+async function salvarCarrinhoAbandonado(clienteData) {
+  try {
+    const itens = cart.map(item => ({
+      nome: item.nome,
+      preco: item.preco,
+      qty: item.qty,
+      adicionais: (item.adicionais || []).map(a => ({ ...a })),
+    }));
+    await db.collection(`clientes/${slug}/carrinhos`).doc('tel_' + clienteData.tel.replace(/\D/g, '')).set({
+      tel: clienteData.tel,
+      nome: clienteData.nome,
+      itens: itens,
+      total: cartTotal(),
+      tipoEntrega: tipoEntrega,
+      criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
+      status: 'pendente',
+      slug: slug
+    });
+  } catch(e) {
+    console.warn('[Carrinho] Erro ao salvar:', e.message);
+  }
+}
+
+async function marcarCarrinhoConvertido(tel) {
+  if (!tel) return;
+  try {
+    const id = 'tel_' + tel.replace(/\D/g, '');
+    await db.collection(`clientes/${slug}/carrinhos`).doc(id).update({ status: 'convertido' });
+  } catch(e) {}
+}
+
+// STEP 3: PAGAMENTO
+function renderStepPagamento(el) {
+  const _mesaNum = sessionStorage.getItem('mesaAtiva');
+  if (_mesaNum) formaPag = 'balcao';
+  el.innerHTML = `
+    <div class="steps">
+      <div class="step done"></div><div class="step done"></div><div class="step done"></div>
+    </div>
+    <div class="step-label">Etapa 3 de 3 — ${_mesaNum ? 'Confirmação' : 'Pagamento'}</div>
+    <div class="sheet-title">${_mesaNum ? '📋 Confirmar Pedido' : 'Forma de Pagamento 💳'}</div>
+    ${_mesaNum ? `
+      <div style="background:rgba(255,107,53,.12);border:1px solid rgba(255,107,53,.35);border-radius:14px;padding:1.25rem 1rem;text-align:center;margin-bottom:1rem">
+        <div style="font-size:2rem;margin-bottom:8px">💳</div>
+        <div style="font-size:14px;font-weight:600;color:var(--cream);line-height:1.5">O pagamento é realizado<br>no balcão ao final</div>
+      </div>` : `
+      <div class="payment-grid">
+        <div class="payment-option ${formaPag==='pix'?'selected':''}" onclick="setPag('pix',this)">
+          <span class="pay-icon">💚</span>
+          <span class="pay-name">PIX</span>
+        </div>
+        <div class="payment-option ${formaPag==='debito'?'selected':''}" onclick="setPag('debito',this)">
+          <span class="pay-icon">💳</span>
+          <span class="pay-name">Débito</span>
+        </div>
+        <div class="payment-option ${formaPag==='credito'?'selected':''}" onclick="setPag('credito',this)">
+          <span class="pay-icon">💳</span>
+          <span class="pay-name">Crédito</span>
+        </div>
+        <div class="payment-option ${formaPag==='dinheiro'?'selected':''}" onclick="setPag('dinheiro',this)">
+          <span class="pay-icon">💵</span>
+          <span class="pay-name">Dinheiro</span>
+        </div>
+      </div>
+      <div class="troco-box ${formaPag==='dinheiro'?'visible':''}" id="trocoBox">
+        <label class="form-label">Troco para quanto?</label>
+        <input class="form-input" id="fTroco" placeholder="Ex: R$ 100,00" type="number" step="0.01">
+        <div style="font-size:12px;color:var(--text3);margin-top:6px;">
+          Total do pedido: R$ ${cartTotal().toFixed(2).replace('.',',')}
+        </div>
+      </div>`}
+    <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px">
+        <span style="color:var(--text2)">Subtotal</span>
+        <span>R$ ${cartTotal().toFixed(2).replace('.',',')}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px">
+        <span style="color:var(--text2)">Entrega${bairroSelecionado?' ('+bairroSelecionado.nome+')':''}</span>
+        <span style="color:var(--success)">${tipoEntrega!=='delivery'?'Grátis':'R$ '+taxaEntregaAtual().toFixed(2).replace('.',',')}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:600;margin-top:8px">
+        <span>Total</span>
+        <span style="color:var(--orange)">R$ ${(cartTotal()+taxaEntregaAtual()).toFixed(2).replace('.',',')}</span>
+      </div>
+    </div>
+    <button class="btn-main" onclick="finalizarPedido()" id="btnFinalizar">✓ Finalizar Pedido</button>
+    <button class="btn-secondary" onclick="goStep(2)">← Voltar</button>
+  `;
+}
+
+function setPag(forma, el) {
+  formaPag = forma;
+  document.querySelectorAll('.payment-option').forEach(x => x.classList.remove('selected'));
+  el.classList.add('selected');
+  const trocoBox = document.getElementById('trocoBox');
+  if (trocoBox) trocoBox.className = 'troco-box' + (forma==='dinheiro'?' visible':'');
+}
+
+// idempotência: mesmo id de tentativa enquanto for a mesma intenção de pedido
+let _pedidoReqId = null;
+function _novoReqId() {
+  return 'req_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+}
+// roda a transação do contador com retry + backoff curto SÓ em erros transitórios de rede
+function _txComRetry(updateFn, maxTentativas) {
+  maxTentativas = maxTentativas || 4;
+  const transitorios = ['unavailable', 'deadline-exceeded', 'aborted', 'internal', 'cancelled', 'resource-exhausted'];
+  const tentar = (n) => db.runTransaction(updateFn).catch(err => {
+    const code = (err && err.code ? String(err.code) : '').replace('firestore/', '');
+    if (n < maxTentativas && transitorios.indexOf(code) !== -1) {
+      const espera = 300 * Math.pow(2, n - 1); // 300ms, 600ms, 1200ms...
+      console.warn('[finalizarPedido] transação falhou (' + code + ') — tentativa ' + n + '/' + maxTentativas + ', repetindo em ' + espera + 'ms');
+      return new Promise(res => setTimeout(res, espera)).then(() => tentar(n + 1));
+    }
+    throw err;
+  });
+  return tentar(1);
+}
+// garante uma sessão anônima VÁLIDA (token renovado) antes de gravar — evita permission-denied por sessão stale/vencida em cache
+async function _garantirAuthValida() {
+  const auth = firebase.auth();
+  if (!auth.currentUser) {
+    await auth.signInAnonymously(); // sem usuário em cache → cria sessão anônima
+  }
+  try {
+    await auth.currentUser.getIdToken(true); // força renovação do token
+  } catch (e) {
+    // token irrecuperável (conta anônima reciclada/inválida) → refaz a sessão do zero
+    console.warn('[finalizarPedido] token anônimo irrecuperável, refazendo login:', (e && e.code) || '', (e && e.message) || e);
+    await auth.signInAnonymously();
+    await auth.currentUser.getIdToken(true);
+  }
+  if (!auth.currentUser) throw new Error('sem-auth');
+  return auth.currentUser;
+}
+
+// Item que saiu do cardápio (esgotado, desativado, categoria oculta) enquanto o cliente montava a sacola.
+// Fred, 13/11/2026: Pizza foi ocultada às 20h03 e às 20h11 entrou um pedido com 2 pizzas que já estavam na
+// sacola. Tira da sacola na hora em que o cardápio muda e confere de novo no "Finalizar".
+// Só confere com as receitas carregadas (no começo, ou na queda para o cardápio padrão, não mexe).
+function _tirarIndisponiveisDaSacola() {
+  if (!_receitasOk || _enviandoPedido || !cart.length || checkoutStep === 4) return [];
+  const ok = new Set(CARDAPIO.map(p => String(p.id)));
+  const fora = cart.filter(i => !ok.has(String(i.id)));
+  if (fora.length) cart = cart.filter(i => ok.has(String(i.id)));
+  return fora;
+}
+function _msgIndisponiveis(fora) {
+  const nomes = [...new Set(fora.map(i => i.nome))].join(', ');
+  return (fora.length > 1 ? `😕 Estes itens acabaram agora e saíram da sua sacola: ${nomes}.` : `😕 ${nomes} acabou agora e saiu da sua sacola.`) +
+    (cart.length ? '' : '\n\nSua sacola ficou vazia, escolha outro item no cardápio.');
+}
+function _avisarIndisponiveisNaSacola() {
+  const fora = _tirarIndisponiveisDaSacola();
+  if (!fora.length) return;
+  updateCartBtn(); renderProducts();
+  if (document.getElementById('cartOverlay').classList.contains('show')) { checkoutStep = 1; renderCartContent(); }
+  alert(_msgIndisponiveis(fora));
+}
+
+function finalizarPedido() {
+  // Sacola vazia nunca vira pedido (Fred, 14/11/2026: #37018 e #37026 saíram com 0 itens).
+  if (!cart.length || !cart.some(i => (i.qty || 0) > 0)) {
+    alert('Sua sacola está vazia. Escolha seus itens no cardápio antes de finalizar.');
+    checkoutStep = 1; renderCartContent(); updateCartBtn();
+    return;
+  }
+  if (!formaPag) { alert('Selecione a forma de pagamento.'); return; }
+  if (_enviandoPedido) return;
+  {
+    const fora = _tirarIndisponiveisDaSacola();
+    if (fora.length) {
+      updateCartBtn(); renderProducts();
+      checkoutStep = 1; renderCartContent();
+      alert(_msgIndisponiveis(fora));
+      return;
+    }
+  }
+  if (formaPag === 'balcao') formaPag = 'local'; // mesa: pagamento no balcão — registra como 'local'
+  const btn = document.getElementById('btnFinalizar');
+  btn.textContent = 'Enviando pedido...';
+  btn.disabled = true;
+  // Foto da sacola NO CLIQUE: o envio é assíncrono (auth + contador) e, se o cardápio atualizar no meio
+  // (estoque baixando, item ocultado), a sacola global podia ser esvaziada e o pedido ir com 0 itens.
+  const _itensPedido = cart.map(i => Object.assign({}, i));
+  const _subtotalPedido = cartTotal();
+  _enviandoPedido = true;
+
+  const troco = formaPag==='dinheiro' && document.getElementById('fTroco')
+    ? parseFloat(document.getElementById('fTroco').value)||0 : 0;
+
+  // mesmo reqId enquanto for a mesma intenção (reusado nas re-tentativas; zerado só no sucesso)
+  if (!_pedidoReqId) _pedidoReqId = _novoReqId();
+  const reqId = _pedidoReqId;
+
+  const pedidosRef = db.collection(`clientes/${slug}/pedidos`);
+  const contadorRef = db.doc(`clientes/${slug}/config/contador`);
+  let _anonUid = null; // uid da sessão anônima — carimbado no pedido (authUid) p/ as regras (LGPD): só o dono lê
+
+  // 0) garante sessão anônima válida (token renovado) ANTES de qualquer leitura/escrita
+  _garantirAuthValida()
+    // 1) idempotência: se uma tentativa anterior (mesmo reqId) já gravou, NÃO duplica — trata como sucesso.
+    //    Filtra por authUid (a própria sessão) pra casar com as regras (pedido só é legível pelo dono).
+    .then(user => { _anonUid = user.uid; return pedidosRef.where('authUid', '==', _anonUid).where('reqId', '==', reqId).limit(1).get(); })
+    .then(snap => {
+      if (!snap.empty) {
+        const doc = snap.docs[0];
+        console.warn('[finalizarPedido] pedido com reqId ' + reqId + ' já existe (id ' + doc.id + ') — tentativa anterior commitou, seguindo sem duplicar');
+        return doc.data();
+      }
+      // 2) gera o número sequencial via transação no contador, com retry/backoff em falhas transitórias
+      return _txComRetry(t => {
+        return t.get(contadorRef).then(doc => {
+          const atual = doc.exists ? (doc.data().ultimoPedido || 0) : 0;
+          const novo = atual + 1;
+          t.set(contadorRef, { ultimoPedido: novo }, { merge: true });
+          return novo;
+        });
+      }).then(novoId => {
+        const pedido = {
+          id: String(novoId),
+          reqId: reqId,
+          authUid: _anonUid, // dono do pedido (sessão anônima do cardápio) → regras liberam leitura só pra ele
+          ts: Date.now(),
+          hora: new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
+          data: new Date().toLocaleDateString('pt-BR'),
+          cliente: clienteData,
+          itens: _itensPedido,
+          subtotal: _subtotalPedido,
+          entrega: tipoEntrega,
+          taxaEntrega: taxaEntregaAtual(),
+          total: _subtotalPedido + taxaEntregaAtual(),
+          pagamento: formaPag,
+          troco: troco,
+          status: 'novo',
+          // CANAL onde o pedido nasceu. O cardápio era o único canal que não carimbava
+          // (painel/garcom/salao/whatsapp já carimbavam) — e é o que mais gera pedido:
+          // 307 dos 340 de julho/2026 ficaram sem origem, e a Joey IA reportava esse
+          // buraco como se fosse outra coisa. NÃO confundir com `entrega` (delivery/
+          // retirada/local), que é o TIPO DE VENDA e sempre esteve correto.
+          origem: 'cardapio',
+          ..._perguntasCampos(_itensPedido),
+          ...(() => { const pv = sessionStorage.getItem('mesaAtiva') ? null : _previsaoParaGravar(tipoEntrega, Date.now()); return pv ? { previsao: pv } : {}; })(),
+          ...(sessionStorage.getItem('mesaAtiva') ? { mesa: sessionStorage.getItem('mesaAtiva') } : {}),
+          // GPS do cliente (opcional) — campos próprios, separados dos geo* da geocodificação.
+          ...(tipoEntrega === 'delivery' && _gpsEntrega ? {
+            gpsLat: _gpsEntrega.lat, gpsLng: _gpsEntrega.lng, gpsPrecisaoM: _gpsEntrega.precisaoM, gpsEm: _gpsEntrega.em,
+          } : {}),
+          ...(formaPag === 'pix' ? { pixStatus: 'aguardando_geracao', cardapioOrigin: location.origin } : {})
+        };
+        return pedidosRef.doc(pedido.id).set(pedido).then(() => pedido);
+      });
+    })
+    .then(pedido => {
+      _enviandoPedido = false;
+      ultimoPedido = pedido;
+      const _mesaAtiva = sessionStorage.getItem('mesaAtiva');
+      if (_mesaAtiva) atualizarMesaComPedido(pedido, _mesaAtiva);
+      if (formaPag !== 'pix' && !_mesaAtiva && !pedido.mesa) enviarWhatsApp(pedido);
+      cart = [];
+      updateCartBtn();
+      renderProducts();
+      checkoutStep = 4;
+      marcarCarrinhoConvertido(clienteData?.tel);
+      _salvarEnderecoTenant();
+      renderCartContent();
+      _pedidoReqId = null; // intenção concluída → próximo pedido gera novo reqId
+      _gpsEntrega = null;  // a coordenada era deste pedido; o próximo pede de novo
+    })
+    .catch(err => {
+      _enviandoPedido = false;
+      const code = (err && err.code) ? String(err.code) : '';
+      const msg  = (err && err.message) ? err.message : String(err);
+      console.error('[finalizarPedido] FALHA ao enviar pedido — code:', code || '(sem código)', '| message:', msg, err);
+      btn.textContent = '✓ Finalizar Pedido';
+      btn.disabled = false;
+      let aviso;
+      if (msg === 'sem-auth' || code.indexOf('auth/') !== -1) {
+        aviso = 'Não foi possível te identificar. Atualize a página (puxe a tela para baixo) e finalize novamente.';
+      } else if (code.indexOf('permission-denied') !== -1) {
+        aviso = 'Não foi possível enviar o pedido (permissão negada). Atualize a página e tente de novo. Se continuar, chame o restaurante.';
+      } else if (code.indexOf('unauthenticated') !== -1) {
+        aviso = 'Sua sessão expirou. Atualize a página (puxe a tela para baixo) e finalize novamente.';
+      } else if (code.indexOf('unavailable') !== -1 || code.indexOf('deadline') !== -1) {
+        aviso = 'Conexão instável — não conseguimos confirmar o pedido após várias tentativas. Verifique a internet e toque em Finalizar novamente.';
+      } else {
+        aviso = 'Não foi possível enviar o pedido. Toque em Finalizar novamente. Se continuar, chame o restaurante.' + (code ? ' (cód: ' + code + ')' : '');
+      }
+      alert(aviso);
+    });
+}
+
+// Pedido pelo QR da mesa: só marca a mesa como OCUPADA. Os itens vivem SÓ no pedido (fonte única, desde
+// 04/10/2026) — antes eles eram copiados para uma lista `pedidos` no doc da mesa, e o salão somava a cópia
+// junto com o pedido (item cobrado 2×).
+function atualizarMesaComPedido(pedido, mesaNum) {
+  db.doc(`clientes/${slug}/mesas/mesa-${mesaNum}`)
+    .set({ status: 'ocupada' }, { merge: true })
+    .catch(e => console.warn('[mesa sync]', e));
+}
+
+function enviarWhatsApp(pedido) {
+  const numeroEstabelecimento = CONFIG.wpp || '5500000000000';
+
+  const itensTexto = pedido.itens.map(i => {
+    let linha = `• ${i.qty}x ${i.nome}${i.obs ? ` (${i.obs})` : ''} — R$ ${totalItem(i).toFixed(2).replace('.', ',')}`;
+    if (i.adicionais && i.adicionais.length > 0) {
+      linha += '\n' + i.adicionais.map(a => `  + ${a.grupo ? a.grupo + ': ' + a.nome : a.qty + 'x ' + a.nome}`).join('\n');
+    }
+    return linha;
+  }).join('\n');
+
+  const enderecoTexto = pedido.entrega === 'delivery'
+    ? `📍 *Endereço:* ${pedido.cliente.rua}, ${pedido.cliente.bairro}${pedido.cliente.comp?` — ${pedido.cliente.comp}`:''}${pedido.cliente.ref?`\n📌 Ref: ${pedido.cliente.ref}`:''}`
+    : pedido.entrega === 'local'
+    ? `🍽️ *Consumo no local*`
+    : `🏠 *Retirada no local*`;
+
+  const trocoTexto = pedido.pagamento==='dinheiro' && pedido.troco>0
+    ? `\n💵 Troco para: R$ ${pedido.troco.toFixed(2).replace('.',',')}`:'';
+
+  const msg = `🍕 *NOVO PEDIDO — ${CONFIG.nome}*
+━━━━━━━━━━━━━━━━
+🆔 Pedido: *#${pedido.id}*
+⏰ Horário: ${pedido.hora}
+
+👤 *Cliente:* ${pedido.cliente.nome}
+📱 *WhatsApp:* ${pedido.cliente.tel}
+
+━━━━━━━━━━━━━━━━
+🛒 *ITENS DO PEDIDO:*
+${itensTexto}
+
+━━━━━━━━━━━━━━━━
+${enderecoTexto}
+
+💳 *Pagamento:* ${pedido.pagamento.toUpperCase()}${trocoTexto}
+💰 *Total:* R$ ${pedido.total.toFixed(2).replace('.',',')}
+━━━━━━━━━━━━━━━━`;
+
+  const url = `https://wa.me/${numeroEstabelecimento}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+// STEP 4: SUCESSO
+function renderStepSucesso(el) {
+  if (ultimoPedido?.pagamento === 'pix') { renderStepPix(el); return; }
+  const pedido = ultimoPedido || {};
+  const tipo = pedido.entrega || tipoEntrega;
+  const pv = pedido.previsao;
+  const tempoLabel = (pv && isFinite(pv.de) && isFinite(pv.ate) && tipo !== 'local')
+    ? `${pv.de}-${pv.ate} min ${tipo === 'delivery' ? '🛵' : '🏠'}`
+    : tipo === 'delivery'
+    ? `${CONFIG.tempo_delivery} 🛵`
+    : tipo === 'local'
+    ? `${CONFIG.tempo_local} 🍽️`
+    : `${CONFIG.tempo_retirada} 🏠`;
+  const tipoLabel = tipo === 'delivery' ? 'Delivery' : tipo === 'local' ? 'Consumo no local' : 'Retirada';
+  el.innerHTML = `
+    <div class="success-screen">
+      <span class="success-icon">🎉</span>
+      <div class="success-title">Pedido Enviado!</div>
+      <div class="order-code">#${pedido.id||'???'}</div>
+      <div class="success-sub">
+        Seu pedido foi enviado para a pizzaria via WhatsApp.<br><br>
+        Aguarde a confirmação — em breve entraremos em contato, <strong>${clienteData?.nome?.split(' ')[0]||'cliente'}!</strong><br><br>
+        Tipo: <strong>${tipoLabel}</strong><br>
+        Tempo estimado: <strong>${tempoLabel}</strong>
+        ${pv && pv.auto && isFinite(pv.fila) ? `<br><span style="font-size:.85em;opacity:.8">Calculado agora pela fila da cozinha: ${pv.fila === 0 ? 'cozinha tranquila' : pv.fila + (pv.fila === 1 ? ' pedido' : ' pedidos') + ' na frente'}.</span>` : ''}
+      </div>
+      <button class="btn-main" onclick="closeCart();openMeusPedidos()" style="margin-top:1.5rem">📋 Acompanhar meu pedido</button>
+      <button class="btn-secondary" onclick="closeCart()">Fazer novo pedido</button>
+    </div>
+  `;
+}
+
+// =================== HISTÓRICO DO CLIENTE (T13) ===================
+const STATUS_CLIENTE = {
+  novo:      { label:'⏳ Recebido',    color:'#f59e0b', bg:'rgba(245,158,11,.15)'  },
+  producao:  { label:'👨‍🍳 Preparando', color:'#ff6b35', bg:'rgba(255,107,53,.15)'  },
+  pronto:    { label:'🚀 Pronto',      color:'#34d399', bg:'rgba(52,211,153,.15)'  },
+  aCaminho:  { label:'🛵 A caminho',   color:'#38bdf8', bg:'rgba(56,189,248,.15)'  },
+  entregue:  { label:'✅ Entregue',    color:'#a78bfa', bg:'rgba(167,139,250,.15)' },
+  concluido: { label:'✅ Concluído',   color:'#a78bfa', bg:'rgba(167,139,250,.15)' },
+  cancelado: { label:'❌ Cancelado',   color:'#ff6b6b', bg:'rgba(231,76,60,.15)'   },
+};
+// ⚠️ O status 'entregue' do painel quer dizer SAIU PARA ENTREGA (o botão "Marcar
+// entregue" carimba saiuParaEntregaEm); a entrega de fato é 'finalizado'. Mostrar
+// 'entregue' como "Concluído" dizia ao cliente que o pedido tinha chegado com o
+// motoboy ainda na rua — e 'finalizado' nem tinha rótulo (saía a palavra crua).
+// Mas 'entregue' também é o estado FINAL da maioria dos deliveries (set/2026: 286
+// de 308 nunca passaram a 'finalizado'), e esta tela é um HISTÓRICO: sem limite de
+// tempo, um pedido da semana passada ficaria "A caminho" para sempre. Então "A
+// caminho" só vale até SAIU_A_CAMINHO_MIN depois da saída; depois cai no neutro
+// "Concluído", que não afirma que chegou.
+const SAIU_A_CAMINHO_MIN = 60;
+function _msTs(v) {
+  if (!v) return 0;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (v instanceof Date) return v.getTime();
+  if (typeof v.seconds === 'number') return v.seconds * 1000;
+  return Number(v) || 0;
+}
+function statusClienteDe(p) {
+  const st = p.status;
+  const delivery = p.entrega === 'delivery';
+  if (st === 'entregue' && delivery) {
+    const saiu = _msTs(p.saiuParaEntregaEm);
+    // Sem o carimbo não dá para saber há quanto tempo saiu → neutro, nunca "A caminho" eterno.
+    const recente = saiu > 0 && (Date.now() - saiu) <= SAIU_A_CAMINHO_MIN * 60000;
+    return STATUS_CLIENTE[recente ? 'aCaminho' : 'concluido'];
+  }
+  // Delivery 'finalizado' = entregue (motoboy confirmou ou a loja fechou o pedido).
+  // Retirada/mesa: 'entregue' já é o pedido entregue no balcão/na mesa.
+  if (st === 'finalizado') return STATUS_CLIENTE[delivery ? 'entregue' : 'concluido'];
+  if (st === 'entregue') return STATUS_CLIENTE.concluido;
+  return STATUS_CLIENTE[st] || { label: st, color:'#888', bg:'rgba(128,128,128,.15)' };
+}
+
+let histListener = null;
+
+function openMeusPedidos() {
+  document.getElementById('histOverlay').classList.add('show');
+  lockBodyScroll();
+  const tel = clienteData?.tel || null;
+  if (tel) iniciarHistListener(tel);
+  else renderHistForm();
+}
+
+function closeHist() {
+  document.getElementById('histOverlay').classList.remove('show');
+  unlockBodyScroll();
+  if (histListener) { histListener(); histListener = null; }
+}
+
+// =================== PERFIL DA LOJA ===================
+function openInfoLoja() {
+  renderInfoLoja();
+  document.getElementById('infoOverlay').classList.add('show');
+  lockBodyScroll();
+}
+
+function closeInfoLoja() {
+  document.getElementById('infoOverlay').classList.remove('show');
+  unlockBodyScroll();
+}
+
+function renderInfoLoja() {
+  const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const horarios = CONFIG.horarios || {};
+
+  const diasAtivos = DIAS.map((nome, i) => {
+    const turnos = _turnosDoDia(horarios[i]);
+    if (!turnos.length) return null;
+    return { nome, turnos };
+  }).filter(Boolean);
+
+  const horariosHtml = diasAtivos.length
+    ? diasAtivos.map(d => `
+        <div class="info-row">
+          <span class="info-day">${d.nome}</span>
+          <span class="info-hours">${d.turnos.map(t => `${t.abre} – ${t.fecha}`).join('<br>')}</span>
+        </div>`).join('')
+    : `<p style="font-size:13px;color:var(--text3);padding:6px 0">Horários não configurados.</p>`;
+
+  const endLimpo = (CONFIG.end || '').trim();
+  const endHtml = endLimpo
+    ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endLimpo)}"
+          target="_blank" rel="noopener"
+          style="color:var(--orange);text-decoration:none;font-size:13px;display:flex;align-items:flex-start;gap:8px;line-height:1.5">
+          <span style="font-size:15px;flex-shrink:0;margin-top:1px">📍</span>
+          <span>${endLimpo}</span>
+       </a>`
+    : `<span style="font-size:13px;color:var(--text3)">Endereço não informado.</span>`;
+
+  document.getElementById('infoContent').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem">
+      <div>
+        <div class="sheet-title" style="margin-bottom:4px">${CONFIG.nome}</div>
+        <div style="font-size:12px;color:var(--text2)">Delivery · Retirada · No local</div>
+      </div>
+      <button onclick="closeInfoLoja()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer;line-height:1;flex-shrink:0;margin-left:12px">✕</button>
+    </div>
+
+    <div style="margin-bottom:1.5rem">
+      <div class="info-section-lbl">Endereço</div>
+      ${endHtml}
+    </div>
+
+    <div style="margin-bottom:1.5rem">
+      <div class="info-section-lbl">Horários de atendimento</div>
+      ${horariosHtml}
+    </div>
+
+    <div style="margin-bottom:1.5rem">
+      <div class="info-section-lbl">Formas de pagamento</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="info-pay-chip">💚 PIX</span>
+        <span class="info-pay-chip">💵 Dinheiro</span>
+        <span class="info-pay-chip">💳 Débito</span>
+        <span class="info-pay-chip">💳 Crédito</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderHistForm() {
+  document.getElementById('histContent').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+      <div class="sheet-title" style="margin:0">📋 Meus Pedidos</div>
+      <button onclick="closeHist()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer;line-height:1">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.5">Informe o WhatsApp usado no pedido para ver seu histórico.</p>
+    <div class="form-group">
+      <label class="form-label">WhatsApp</label>
+      <input class="form-input" id="histTelInput" placeholder="(00) 00000-0000" type="tel"
+        onkeydown="if(event.key==='Enter')buscarHistPorTel()">
+    </div>
+    <button class="btn-main" onclick="buscarHistPorTel()">Buscar pedidos</button>
+    <button class="btn-secondary" onclick="closeHist()">Fechar</button>
+  `;
+  setTimeout(() => document.getElementById('histTelInput')?.focus(), 100);
+}
+
+function buscarHistPorTel() {
+  const tel = document.getElementById('histTelInput')?.value.trim();
+  if (!tel) { alert('Informe seu WhatsApp.'); return; }
+  iniciarHistListener(tel);
+}
+
+function iniciarHistListener(tel) {
+  const el = document.getElementById('histContent');
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+      <div class="sheet-title" style="margin:0">📋 Meus Pedidos</div>
+      <button onclick="closeHist()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer;line-height:1">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:13px">Carregando...</p>`;
+
+  if (histListener) { histListener(); histListener = null; }
+
+  // LGPD: as regras só liberam o pedido pro DONO (authUid == uid). Então o histórico é da
+  // SESSÃO deste navegador (não mais um where por telefone — que era enumerável e vazava PII).
+  // Pedidos antigos (sem authUid) e pedidos feitos em outro aparelho não aparecem aqui.
+  const _uid = firebase.auth().currentUser && firebase.auth().currentUser.uid;
+  if (!_uid) { renderHistLista([], tel); return; }
+  histListener = db.collection(`clientes/${slug}/pedidos`)
+    .where('authUid', '==', _uid)
+    .onSnapshot(snap => {
+      const lista = snap.docs.map(d => d.data()).sort((a, b) => (b.ts||0) - (a.ts||0));
+      renderHistLista(lista, tel);
+    }, () => {
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+          <div class="sheet-title" style="margin:0">📋 Meus Pedidos</div>
+          <button onclick="closeHist()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer;line-height:1">✕</button>
+        </div>
+        <div style="background:rgba(231,76,60,.1);border:1px solid rgba(231,76,60,.2);border-radius:10px;padding:14px;font-size:13px;color:#ff6b6b;margin-bottom:1rem">
+          ⚠️ Não foi possível carregar os pedidos.<br>
+          <span style="color:var(--text3);font-size:11px">Verifique as regras do Firestore (ver instruções no painel).</span>
+        </div>
+        <button class="btn-secondary" onclick="closeHist()">Fechar</button>`;
+    });
+}
+
+function renderHistLista(lista, tel) {
+  const el = document.getElementById('histContent');
+  const header = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div class="sheet-title" style="margin:0">📋 Meus Pedidos</div>
+      <button onclick="closeHist()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer;line-height:1">✕</button>
+    </div>`;
+
+  if (!lista.length) {
+    el.innerHTML = `${header}
+      <p style="font-size:11px;color:var(--text3);margin-bottom:1.5rem">${tel}</p>
+      <div style="text-align:center;padding:2rem 1rem;color:var(--text3)">
+        <div style="font-size:2.5rem;margin-bottom:12px">📭</div>
+        <p>Nenhum pedido encontrado<br>para este número.</p>
+      </div>
+      <button class="btn-secondary" onclick="renderHistForm()">← Tentar outro número</button>
+      <button class="btn-secondary" style="margin-top:6px" onclick="closeHist()">Fechar</button>`;
+    return;
+  }
+
+  const cards = lista.map(p => {
+    const st = statusClienteDe(p);
+    const itensStr = (p.itens||[]).map(i => `${i.qty}× ${i.nome}`).join(', ');
+    const tipoIcon = p.entrega==='delivery' ? '🛵' : p.entrega==='local' ? '🍽️' : '🏠';
+    return `
+      <div class="hist-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="color:var(--orange);font-weight:700;font-size:14px">#${p.id}</span>
+          <span style="font-size:11px;color:var(--text3)">${p.data} · ${p.hora}</span>
+        </div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:10px;line-height:1.5">${tipoIcon} ${itensStr}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="background:${st.bg};color:${st.color};border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700">${st.label}</span>
+          <span style="color:var(--orange);font-weight:700;font-size:14px">R$ ${(p.total||0).toFixed(2).replace('.',',')}</span>
+        </div>
+      </div>`;
+  }).join('');
+
+  el.innerHTML = `${header}
+    <p style="font-size:11px;color:var(--text3);margin-bottom:1rem">${lista.length} pedido(s) · status atualizado em tempo real 🔄</p>
+    ${cards}
+    <button class="btn-secondary" style="margin-top:4px" onclick="closeHist()">Fechar</button>`;
+}
+
+
+// =================== PIX SCREEN ===================
+let pixScreenListener = null;
+let pixExpiraTimer    = null;
+
+function renderStepPix(el) {
+  const id = ultimoPedido?.id;
+  el.innerHTML = `
+    <div style="text-align:center;padding:1rem 0">
+      <div style="font-size:2rem;margin-bottom:.5rem">💚</div>
+      <div style="font-size:18px;font-weight:700;margin-bottom:.25rem">Pedido #${id} recebido!</div>
+      <div id="pixAreaConteudo" style="margin-top:1rem">
+        <div style="font-size:14px;color:var(--text2)">⏳ Gerando seu PIX, aguarde...</div>
+      </div>
+    </div>`;
+
+  if (pixScreenListener) pixScreenListener();
+  pixScreenListener = db.collection(`clientes/${slug}/pedidos`).doc(id).onSnapshot(snap => {
+    const d = snap.data();
+    if (!d) return;
+    const area = document.getElementById('pixAreaConteudo');
+    if (!area) return;
+
+    if (d.pixStatus === 'aguardando_geracao' || d.pixStatus === 'gerando') {
+      area.innerHTML = '<div style="font-size:14px;color:var(--text2)">⏳ Gerando seu pagamento, aguarde...</div>';
+    } else if (d.pixStatus === 'pendente' && d.pixQrCodeBase64) {
+      mostrarQrCodeCardapio(area, d);
+    } else if (d.pixStatus === 'pago') {
+      mostrarPixPagoCardapio(area, d);
+      if (pixScreenListener) { pixScreenListener(); pixScreenListener = null; }
+      if (pixExpiraTimer)    { clearInterval(pixExpiraTimer); pixExpiraTimer = null; }
+    } else if (d.pixStatus === 'expirado' || d.status === 'cancelado') {
+      if (pixExpiraTimer) { clearInterval(pixExpiraTimer); pixExpiraTimer = null; }
+      area.innerHTML = `
+        <div style="font-size:14px;font-weight:700;color:#dc2626;margin-bottom:.5rem">⏰ Pagamento expirado</div>
+        <div style="font-size:13px;color:var(--text2);margin-bottom:1rem">O pagamento não foi realizado a tempo.</div>
+        <button class="btn-secondary" onclick="closeCart()">Fechar</button>`;
+    } else if (typeof d.pixStatus === 'string' && d.pixStatus.indexOf('erro') === 0) {
+      // erro_geracao, erro_config, erro_mp...
+      if (pixExpiraTimer) { clearInterval(pixExpiraTimer); pixExpiraTimer = null; }
+      area.innerHTML = `
+        <div style="font-size:14px;font-weight:700;color:#dc2626;margin-bottom:.5rem">❌ Não foi possível gerar o pagamento</div>
+        <div style="font-size:13px;color:var(--text2);margin-bottom:1rem">Entre em contato com o restaurante para concluir seu pedido.</div>
+        <button class="btn-secondary" onclick="closeCart()">Fechar</button>`;
+    }
+  });
+}
+
+function mostrarQrCodeCardapio(area, d) {
+  // Extrai como primitivo para evitar mutação da closure
+  const expiraMs = Number(d.pixExpira);
+  console.log('[PIX-CARDAPIO] pixExpira:', expiraMs, '| now:', Date.now(), '| diff_ms:', expiraMs - Date.now(), '| diff_seg:', Math.round((expiraMs - Date.now()) / 1000));
+
+  area.innerHTML = `
+    <div style="font-size:13px;color:var(--text2);margin-bottom:.75rem">Escaneie o QR Code ou use o Pix Copia e Cola</div>
+    <img src="data:image/png;base64,${d.pixQrCodeBase64}" style="width:190px;height:190px;border:2px solid var(--border);border-radius:10px;margin-bottom:.75rem;display:block;margin-left:auto;margin-right:auto">
+    <div style="font-size:12px;color:var(--text2);margin-bottom:.25rem">Pix Copia e Cola:</div>
+    <div onclick="copiarPixCardapio(this,'${encodeURIComponent(d.pixCopiaECola||'')}')"
+         style="cursor:pointer;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:11px;word-break:break-all;color:var(--text);margin-bottom:.75rem;text-align:left">
+      ${(d.pixCopiaECola||'').substring(0,60)}...<br>
+      <span style="font-weight:700;color:var(--orange)">📋 Toque para copiar</span>
+    </div>
+    <div id="pixTimerCardapio" style="font-size:14px;font-weight:700;color:#b45309;margin-bottom:.5rem"></div>
+    <div style="font-size:12px;color:var(--text2)">Aguarde a confirmação do pagamento...</div>`;
+
+  if (pixExpiraTimer) clearInterval(pixExpiraTimer);
+  pixExpiraTimer = setInterval(() => {
+    const el = document.getElementById('pixTimerCardapio');
+    if (!el) { clearInterval(pixExpiraTimer); return; }
+    const rest = expiraMs - Date.now(); // usa primitivo capturado, não d.pixExpira
+    if (rest <= 0) {
+      el.textContent = '⚠️ PIX expirado';
+      el.style.color = '#dc2626';
+      clearInterval(pixExpiraTimer);
+      return;
+    }
+    const min  = Math.floor(rest / 60000);
+    const seg  = Math.floor((rest % 60000) / 1000);
+    el.textContent = '⏳ Expira em ' + String(min).padStart(2,'0') + ':' + String(seg).padStart(2,'0');
+    el.style.color = rest < 120000 ? '#dc2626' : '#b45309';
+  }, 1000);
+}
+
+function mostrarPixPagoCardapio(area, d) {
+  area.innerHTML = `
+    <div style="font-size:3rem;margin-bottom:.5rem">🎉</div>
+    <div style="font-size:18px;font-weight:700;color:#16a34a;margin-bottom:.5rem">Pagamento confirmado!</div>
+    <div style="font-size:14px;color:var(--text2);margin-bottom:1rem">Seu pedido entrou na fila de produção.</div>
+    <button class="btn-main" onclick="closeCart();openMeusPedidos()" style="margin-bottom:.5rem">📋 Acompanhar pedido</button>
+    <button class="btn-secondary" onclick="closeCart()">Fazer novo pedido</button>`;
+}
+
+function copiarPixCardapio(el, encoded) {
+  const texto = decodeURIComponent(encoded);
+  navigator.clipboard?.writeText(texto).then(() => {
+    el.querySelector('span').textContent = '✅ Copiado!';
+    setTimeout(() => { if(el.querySelector('span')) el.querySelector('span').textContent = '📋 Toque para copiar'; }, 2500);
+  }).catch(() => alert('Copie manualmente: ' + texto.substring(0,30) + '...'));
+}
+
+// =================== HELPERS ===================
+function goStep(n) {
+  checkoutStep = n;
+  renderCartContent();
+}
+
+
+function closeIfOutside(e, id) {
+  if (e.target.id === id) {
+    document.getElementById(id).classList.remove('show');
+  }
+}
+
+// =================== ADICIONAIS ===================
+let _adicionaisCatalogo = {}; // id → {id, nome, preco, qtdMax}
+let adicionaisModal = {};     // id → qty selecionada
+
+// =================== PEÇA DE NOVO ===================
+let _pecaDeNovoIds = []; // [{id, count}] ordenado por frequência
+
+function carregarPecaDeNovo() {
+  if (!clienteData?.tel) return;
+  db.collection(`clientes/${slug}/pedidos`)
+    .where('tel', '==', clienteData.tel)
+    .orderBy('criadoEm', 'desc')
+    .limit(30)
+    .get()
+    .then(snap => {
+      const freq = {};
+      snap.docs.forEach(doc => {
+        (doc.data().itens || []).forEach(item => {
+          if (!item.id) return;
+          freq[String(item.id)] = (freq[String(item.id)] || 0) + (item.qty || 1);
+        });
+      });
+      _pecaDeNovoIds = Object.entries(freq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([id]) => id);
+      renderPecaDeNovo();
+    })
+    .catch(() => {});
+}
+
+function renderPecaDeNovo() {
+  const sec = document.getElementById('pecaDeNovo');
+  if (!sec) return;
+  const items = _pecaDeNovoIds
+    .map(id => CARDAPIO.find(p => String(p.id) === id))
+    .filter(Boolean);
+  if (!items.length) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  sec.innerHTML = `
+    <div class="reorder-title">🔄 Peça de novo</div>
+    <div class="reorder-list">
+      ${items.map(p => `
+        <div class="reorder-card" onclick="quickAdd('${p.id}')">
+          <button class="reorder-add">+</button>
+          <div class="reorder-img">${p.foto ? `<img src="${p.foto}" alt="${p.nome}">` : p.emoji}</div>
+          <div class="reorder-name">${p.nome}</div>
+          <div class="reorder-price">R$ ${p.preco.toFixed(2).replace('.',',')}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// =================== INIT ===================
+carregarPecaDeNovo(); // configura listeners Firebase em tempo real
+
+// Atualiza status aberto/fechado a cada minuto
+setInterval(() => { atualizarStatusLoja(); }, 60000);
+
+function bnavIr(tab) {
+  document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById('bnav' + tab.charAt(0).toUpperCase() + tab.slice(1));
+  if (el) el.classList.add('active');
+  if (tab === 'inicio')   scrollToSmooth(0);
+  if (tab === 'pedidos')  openMeusPedidos();
+  if (tab === 'carrinho') openCart();
+}
+
+// =================== MUSIC PLAYER (YouTube) ===================
+var _ytPlayer     = null;
+var _ytReady      = false;
+var _ytPending    = false;
+var _ytUserPaused = sessionStorage.getItem('musicPaused') === '1';
+var _ytApiReady    = false;
+var _ytConfigReady = false;
+var _ytInitDone    = false;
+var _ytShuffleAplicado = false; // setShuffle já aplicado à playlist carregada (uma vez)
+
+function _ytUpdateBtn(playing) {
+  var btn = document.getElementById('musicBtn');
+  if (!btn) return;
+  btn.textContent = playing ? '🎵' : '🔇';
+  btn.classList.toggle('playing', !!playing);
+}
+
+// Início numa faixa aleatória SEM assumir nº fixo de faixas (usa o tamanho real da playlist)
+function _ytStartRandom() {
+  if (!_ytPlayer) return;
+  var pl = _ytPlayer.getPlaylist && _ytPlayer.getPlaylist();
+  if (pl && pl.length) _ytPlayer.playVideoAt(Math.floor(Math.random() * pl.length));
+  else _ytPlayer.playVideo();
+}
+
+// Shuffle por tenant (config/loja.playlistShuffle, gravado pelo admin): aplica setShuffle assim que a
+// playlist carrega e inicia a reprodução SE permitido (mesma trava de autoplay/mute: só com _ytPending).
+// shuffle on → setShuffle(true) + faixa aleatória; off/ausente → setShuffle(false) + ordem da playlist.
+function _ytPrepararEIniciar(tentativa) {
+  if (!_ytPlayer || !_ytReady) return;
+  var shuffleOn = !!(typeof CONFIG !== 'undefined' && CONFIG.playlistShuffle === true);
+  if (!_ytShuffleAplicado) {
+    var pl = _ytPlayer.getPlaylist && _ytPlayer.getPlaylist();
+    if (shuffleOn && (!pl || !pl.length) && (tentativa || 0) < 30) {
+      setTimeout(function(){ _ytPrepararEIniciar((tentativa || 0) + 1); }, 100); // espera a playlist p/ o setShuffle pegar
+      return;
+    }
+    _ytPlayer.setShuffle(shuffleOn);
+    _ytPlayer.setLoop(true);
+    _ytShuffleAplicado = true;
+  }
+  if (_ytPending && !_ytUserPaused) {
+    _ytPending = false;
+    if (shuffleOn) _ytStartRandom();   // embaralhado: começa numa faixa aleatória
+    else _ytPlayer.playVideo();        // ordem normal: começa do início da playlist
+  }
+}
+
+// Música SOMENTE com o aditivo "Player de música" ligado para ESTE tenant: ao ligar, o admin grava a
+// playlist do próprio cliente em config/loja.playlistMusica ('PL…'); ao desligar (ou nunca ligar), fica
+// ''/undefined. '' / undefined → SEM música. Nunca cai em playlist fixa/de outro tenant (sem default cross-tenant).
+function _resolveMusicList() {
+  var pm = (typeof CONFIG !== 'undefined') ? CONFIG.playlistMusica : undefined;
+  return (typeof pm === 'string' && pm.trim() !== '') ? pm.trim() : '';
+}
+
+// Cria o player só quando a API do YouTube E a config já chegaram (uma única vez).
+function _maybeInitMusic() {
+  if (_ytInitDone || !_ytApiReady || !_ytConfigReady) return;
+  _ytInitDone = true;
+  var listId = _resolveMusicList();
+  if (!listId) {                                   // sem música → esconde a barra, não cria player
+    var bar = document.getElementById('musicBar');
+    if (bar) bar.style.display = 'none';
+    return;
+  }
+  _ytPlayer = new YT.Player('ytPlayerEl', {
+    playerVars: {
+      listType:'playlist', list:listId, autoplay:0, controls:0, disablekb:1, fs:0,
+      iv_load_policy:3, modestbranding:1, rel:0, playsinline:1, origin:location.origin
+    },
+    events: {
+      onReady: function() {
+        _ytReady = true;
+        _ytPrepararEIniciar(0);   // setShuffle conforme o tenant (espera a playlist se preciso) + inicia se permitido
+      },
+      onStateChange: function(e) {
+        var playing = e.data === YT.PlayerState.PLAYING;
+        _ytUpdateBtn(playing);
+        if (playing) { sessionStorage.removeItem('musicPaused'); _ytUserPaused = false; }
+        else if (e.data === YT.PlayerState.PAUSED) { sessionStorage.setItem('musicPaused', '1'); _ytUserPaused = true; }
+      }
+    }
+  });
+}
+
+window.onYouTubeIframeAPIReady = function() { _ytApiReady = true; _maybeInitMusic(); };
+
+function _ytToggle() {
+  if (!_ytPlayer || !_ytReady) return;
+  if (_ytPlayer.getPlayerState() === YT.PlayerState.PLAYING) {
+    _ytPlayer.pauseVideo();
+  } else {
+    _ytPlayer.playVideo();
+  }
+}
+function _ytPrev() { if (_ytPlayer && _ytReady) _ytPlayer.previousVideo(); }
+function _ytNext() { if (_ytPlayer && _ytReady) _ytPlayer.nextVideo(); }
+
+(function() {
+  function _onFirstInteraction() {
+    document.removeEventListener('click',      _onFirstInteraction, true);
+    document.removeEventListener('touchstart', _onFirstInteraction, true);
+    if (_ytUserPaused) return;
+    _ytPending = true;
+    if (_ytReady) _ytPrepararEIniciar(0);
+  }
+  document.addEventListener('click',      _onFirstInteraction, true);
+  document.addEventListener('touchstart', _onFirstInteraction, true);
+})();
+</script>
+
+<nav class="bottom-nav">
+  <button class="bnav-btn active" id="bnavInicio" onclick="bnavIr('inicio')">
+    <span class="bnav-icon">🏠</span>
+    <span class="bnav-label">Início</span>
+  </button>
+  <button class="bnav-btn" id="bnavPedidos" onclick="bnavIr('pedidos')">
+    <span class="bnav-icon">📋</span>
+    <span class="bnav-label">Pedidos</span>
+  </button>
+  <button class="bnav-btn" id="bnavCarrinho" onclick="bnavIr('carrinho')">
+    <span class="bnav-icon">🛒</span>
+    <span id="bnavBadge" class="bnav-badge"></span>
+    <span class="bnav-label">Carrinho</span>
+  </button>
+</nav>
+
+<div id="musicBar">
+  <button onclick="_ytPrev()" aria-label="Música anterior">⏮</button>
+  <button id="musicBtn" onclick="_ytToggle()" aria-label="Pausar/Tocar">🔇</button>
+  <button onclick="_ytNext()" aria-label="Próxima música">⏭</button>
+</div>
+<script src="/feed.js"></script>
+</body>
+</html>

@@ -951,10 +951,13 @@ function carregarDadosPainel() {
     CONFIG.end      = cfg.end      || '';
     CONFIG.bairros  = cfg.bairros  || [];
     CONFIG.horarios = cfg.horarios || {};
+    CONFIG.modos    = cfg.modos || null;   // null = nunca configurado → as três formas ligadas
     CONFIG.aberto          = cfg.aberto          !== undefined ? cfg.aberto : true;
     CONFIG.tempo_delivery  = cfg.tempo_delivery  || '40-60 min';
     CONFIG.tempo_retirada  = cfg.tempo_retirada  || '20-30 min';
     CONFIG.tempo_local     = cfg.tempo_local     || '15-20 min';
+    CONFIG.tempoAutoCfg    = cfg.tempoAutoCfg    || null;   // previsão automática: ajuste do dono
+    CONFIG.tempoAuto       = cfg.tempoAuto       || null;   // previsão automática: valor publicado pelo painel
     CONFIG.pedidoMinimo    = cfg.pedidoMinimo    || 0;
     CONFIG.destaque        = cfg.destaque        || null;
     // Posição da loja: o GPS do cliente a mais de GPS_RAIO_LOJA_KM dela é descartado (pedido feito de longe).
@@ -1014,12 +1017,15 @@ function carregarDadosPainel() {
     renderProducts();
     renderPecaDeNovo();
     if (_catTouched) requestAnimationFrame(_spyActiveCat);
+    _avisarIndisponiveisNaSacola();
   }
 
   db.collection(`clientes/${slug}/recipes`).onSnapshot(snap => {
     _recipesRaw = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    _receitasOk = _recipesRaw.length > 0;
     buildCatalogo();
   }, () => {
+    _receitasOk = false;
     CARDAPIO.length = 0;
     CARDAPIO_PADRAO.forEach(p => CARDAPIO.push(p));
     CATEGORIAS.length = 0;
@@ -1074,9 +1080,88 @@ function carregarDadosPainel() {
   }, () => {});
 }
 
+// ── Previsão automática do delivery ──
+// O painel calcula pela fila da cozinha e publica em config/loja.tempoAuto (ver painel.html,
+// "Previsão automática do delivery"). Aqui só se LÊ. Funções abaixo: cópia idêntica do painel.
+const TEMPO_AUTO_PADRAO = {
+  ativo: false, base: 27, passo: 4.2, joelho: 10, teto: 90,
+  inicioProducao: '19:00', aPartirDe: '16:00', trajetoMin: 5, validadeMin: 10,
+};
+function _hhmmParaMin(s) {
+  const m = String(s == null ? '' : s).match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  return (+m[1]) * 60 + (+m[2]);
+}
+function tempoAutoCfg(cfgLoja) {
+  const c = (cfgLoja && cfgLoja.tempoAutoCfg) || {};
+  const o = Object.assign({}, TEMPO_AUTO_PADRAO);
+  Object.keys(TEMPO_AUTO_PADRAO).forEach(k => {
+    if (k === 'ativo') return;
+    const v = c[k];
+    if (v === undefined || v === null || v === '') return;
+    if (typeof TEMPO_AUTO_PADRAO[k] === 'number') { const n = Number(v); if (isFinite(n) && n >= 0) o[k] = n; }
+    else if (_hhmmParaMin(v) != null) o[k] = String(v);
+  });
+  o.ativo = c.ativo === true;
+  return o;
+}
+function _minDoDiaSP(ms) {
+  const partes = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const v = (t) => Number((partes.find(x => x.type === t) || {}).value);
+  return v('hour') * 60 + v('minute');
+}
+function tempoDeliveryAgora(cfgLoja, agoraMs) {
+  const cfg = cfgLoja || {};
+  const manual = cfg.tempo_delivery || '40-60 min';
+  const c = tempoAutoCfg(cfg);
+  const pub = cfg.tempoAuto;
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  const vale = c.ativo && !!pub && typeof pub.calculadoEm === 'number'
+    && agoraMs - pub.calculadoEm <= c.validadeMin * 60000
+    && pub.calculadoEm - agoraMs <= 2 * 60000
+    && (aPartir == null || _minDoDiaSP(agoraMs) >= aPartir)
+    && isFinite(pub.de) && isFinite(pub.ate) && pub.ate > pub.de;
+  if (!vale) {
+    const m = String(manual).match(/(\d+)\D+(\d+)/);
+    return { texto: manual, auto: false, de: m ? +m[1] : null, ate: m ? +m[2] : null };
+  }
+  return { texto: `${pub.de}-${pub.ate} min`, auto: true, de: pub.de, ate: pub.ate,
+           fila: pub.fila, acimaDoTeto: pub.acimaDoTeto === true };
+}
+
+// Promessa gravada no pedido na hora em que o cliente vê o tempo: o painel usa a MESMA na mensagem
+// de confirmado, na comanda e no cronômetro. Só com o automático ligado (sem ele nada muda).
+// Mesa/no local não leva: não há mensagem de confirmado nem cronômetro para mesa.
+function _previsaoParaGravar(tipo, agoraMs) {
+  const c = tempoAutoCfg(CONFIG);
+  if (!c.ativo || (tipo !== 'delivery' && tipo !== 'retirada')) return null;
+  const agoraMin = _minDoDiaSP(agoraMs);
+  const aPartir = _hhmmParaMin(c.aPartirDe);
+  const noite = aPartir == null || agoraMin >= aPartir;
+  let de, ate, auto = false, fila;
+  if (tipo === 'delivery') {
+    const t = tempoDeliveryAgora(CONFIG, agoraMs);
+    de = t.de; ate = t.ate; auto = t.auto; fila = t.fila;
+  } else {
+    const m = String(CONFIG.tempo_retirada || '').match(/(\d+)\D+(\d+)/);
+    if (m) { de = +m[1]; ate = +m[2]; }
+  }
+  if (!isFinite(de) || !isFinite(ate) || de == null || ate == null) return null;
+  // Tempo manual (retirada, ou delivery sem publicação válida) à noite: soma a espera até a
+  // cozinha começar. O automático já vem com ela dentro.
+  if (!auto && noite) {
+    const ini = _hhmmParaMin(c.inicioProducao);
+    const espera = ini == null ? 0 : Math.max(0, ini - agoraMin);
+    de += espera; ate += espera;
+  }
+  return { de, ate, base: agoraMs, auto, ...(auto && fila != null ? { fila } : {}) };
+}
+
 const CARDAPIO   = [];
+let _receitasOk = false;   // receitas reais carregadas (só aí a sacola é conferida contra o cardápio)
+let _enviandoPedido = false;   // finalizarPedido em andamento: a sacola não é mexida até gravar
 const CATEGORIAS = [];
-const CONFIG     = { nome:'Joey Pizza', wpp:'', taxa:5, pedidoMinimo:0, horario:'', end:'', bairros:[], horarios:{}, aberto:true, tempo_delivery:'40-60 min', tempo_retirada:'20-30 min', tempo_local:'15-20 min', destaque:null };
+const CONFIG     = { nome:'Joey Pizza', wpp:'', taxa:5, pedidoMinimo:0, horario:'', end:'', bairros:[], horarios:{}, aberto:true, modos:null, tempo_delivery:'40-60 min', tempo_retirada:'20-30 min', tempo_local:'15-20 min', destaque:null };
 let EMOJI_CAT  = {};  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
 let CAT_ORDER  = [];  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
 let _catOrdem  = [];  // ordem dinâmica do Firestore (config/catOrdem)
@@ -1119,24 +1204,45 @@ function _agoraBRT() {
   return new Date(brtStr.replace(' ', 'T'));
 }
 
+// ── Turnos do dia ──
+// Um dia pode ter mais de um turno (almoço 11:00–14:00 + noite 18:30–23:00).
+// `turnos` é a verdade; `abre`/`fecha` espelham o primeiro turno (compatibilidade).
+function _turnosDoDia(h) {
+  if (!h || !h.ativo) return [];
+  const t = Array.isArray(h.turnos)
+    ? h.turnos.filter(x => x && x.abre && x.fecha).map(x => ({ abre: x.abre, fecha: x.fecha }))
+    : [];
+  if (t.length) return t;
+  return [{ abre: h.abre || '18:00', fecha: h.fecha || '23:00' }];
+}
+const _hhmm = (x) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(x || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+function _dentroDoTurno(minAgora, abre, fecha) {
+  const a = _hhmm(abre), f = _hhmm(fecha);
+  if (a === null || f === null) return false;
+  return (f > a) ? (minAgora >= a && minAgora < f) : (minAgora >= a);
+}
+
 function estaAberto() {
   if (CONFIG.aberto === false) return false;
   if (CONFIG.aberto === true && (!CONFIG.horarios || !Object.keys(CONFIG.horarios).length)) return true;
   const agora = _agoraBRT();
-  const dia   = agora.getDay();
-  const h     = (CONFIG.horarios || {})[dia];
-  if (!h || !h.ativo) return false;
-  const [hA, mA] = (h.abre  || '00:00').split(':').map(Number);
-  const [hF, mF] = (h.fecha || '23:59').split(':').map(Number);
-  const min = agora.getHours() * 60 + agora.getMinutes();
-  return min >= hA * 60 + mA && min < hF * 60 + mF;
+  const min   = agora.getHours() * 60 + agora.getMinutes();
+  return _turnosDoDia((CONFIG.horarios || {})[agora.getDay()])
+    .some(t => _dentroDoTurno(min, t.abre, t.fecha));
 }
 
+// 18:00 → 18h · 18:30 → 18h30 (mesma regra do texto que o bot manda no WhatsApp).
+const _fmtH = (t) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || ''));
+  if (!m) return String(t || '');
+  return m[2] === '00' ? `${+m[1]}h` : `${+m[1]}h${m[2]}`;
+};
+
 function horarioHoje() {
-  const h = (CONFIG.horarios || {})[_agoraBRT().getDay()];
-  if (!h || !h.ativo) return '';
-  const fmt = t => t.replace(':', 'h');
-  return `${fmt(h.abre)} – ${fmt(h.fecha)}`;
+  const turnos = _turnosDoDia((CONFIG.horarios || {})[_agoraBRT().getDay()]);
+  if (!turnos.length) return '';
+  // Dois turnos viram "11h – 14h · 18h30 – 23h" — o cliente precisa ver o buraco do meio.
+  return turnos.map(t => `${_fmtH(t.abre)} – ${_fmtH(t.fecha)}`).join(' · ');
 }
 
 function proximoAbertura() {
@@ -1145,19 +1251,20 @@ function proximoAbertura() {
   const hoje     = agora.getDay();
   const minAgora = agora.getHours() * 60 + agora.getMinutes();
   const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-  const fmt  = t => t.replace(':', 'h');
-  const hHoje = horarios[hoje];
-  if (hHoje && hHoje.ativo) {
-    const [hA, mA] = (hHoje.abre || '00:00').split(':').map(Number);
-    if (minAgora < hA * 60 + mA) return `Loja fechada · Abre hoje às ${fmt(hHoje.abre)}`;
-  }
+  // Hoje ainda tem turno pela frente? Entre o almoço e a noite isso acha o 18:30,
+  // em vez de pular pro dia seguinte como fazia antes.
+  const prox = _turnosDoDia(horarios[hoje])
+    .map(t => ({ t, a: _hhmm(t.abre) }))
+    .filter(x => x.a !== null && minAgora < x.a)
+    .sort((x, y) => x.a - y.a)[0];
+  if (prox) return `Loja fechada · Abre hoje às ${_fmtH(prox.t.abre)}`;
   for (let d = 1; d <= 7; d++) {
     const dia = (hoje + d) % 7;
-    const h   = horarios[dia];
-    if (h && h.ativo) {
-      if (d === 1) return `Loja fechada · Abre amanhã às ${fmt(h.abre)}`;
-      return `Loja fechada · Abre ${DIAS[dia]} às ${fmt(h.abre)}`;
-    }
+    const turnos = _turnosDoDia(horarios[dia]);
+    if (!turnos.length) continue;
+    const primeiro = turnos.slice().sort((a, b) => String(a.abre).localeCompare(String(b.abre)))[0];
+    if (d === 1) return `Loja fechada · Abre amanhã às ${_fmtH(primeiro.abre)}`;
+    return `Loja fechada · Abre ${DIAS[dia]} às ${_fmtH(primeiro.abre)}`;
   }
   return 'Loja fechada no momento';
 }
@@ -1667,6 +1774,126 @@ function updateCartBtn() {
   if (badge) { badge.textContent = total; badge.classList.toggle('show', total > 0); }
   // marca o botão do nav como ativo quando há itens no carrinho
   if (total > 0) document.getElementById('bnavCarrinho')?.classList.add('has-items');
+  _talherVerificar();
+  _ketchupVerificar();
+}
+
+// ── Talher descartável (Fred, 27/11/2026) ─────────────────────────────────────────────────────
+// Entrou item da categoria "Refeição" na sacola → pergunta UMA vez se quer talher descartável.
+// A resposta vale para o pedido todo (quantidade = nº de refeições) e vai na comanda (pedido.obs + pedido.talher).
+// Sem refeição na sacola, a resposta é esquecida (se voltar a pôr, pergunta de novo).
+let _talherResp = null;   // null = não perguntado · 'sim' · 'nao'
+function _ehRefeicao(id) {
+  const p = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find(x => String(x.id) === String(id));
+  return !!(p && /^refei/.test(String(p.categoria || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
+}
+function _qtdRefeicoes(lista) { return (lista || cart).reduce((s, i) => s + (_ehRefeicao(i.id) ? (i.qty || 1) : 0), 0); }
+function _talherVerificar() {
+  if (_qtdRefeicoes() === 0) { _talherResp = null; return; }
+  const ov = document.getElementById('talherOverlay');
+  if (_talherResp !== null || (ov && ov.classList.contains('show'))) return;
+  _talherAbrir();
+}
+function _talherAbrir() {
+  let ov = document.getElementById('talherOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'overlay'; ov.id = 'talherOverlay';
+    ov.style.cssText = 'z-index:1000;align-items:center;padding:0 1rem';
+    ov.innerHTML = '<div class="sheet" style="border-radius:20px;max-width:420px;text-align:center;animation:scaleIn .2s ease">'
+      + '<div style="font-size:3rem;line-height:1;margin:.25rem 0 .75rem">🍴</div>'
+      + '<div class="sheet-title" style="margin-bottom:.4rem">Precisa de talher descartável?</div>'
+      + '<p style="color:var(--text2);font-size:14px;margin:0 0 1.25rem">Mandamos garfo e faca junto com a sua refeição.</p>'
+      + '<button class="btn-main" onclick="_talherResponder(\'sim\')">Sim, mandar talher</button>'
+      + '<button class="btn-secondary" onclick="_talherResponder(\'nao\')">Não precisa</button></div>';
+    document.body.appendChild(ov);
+  }
+  ov.classList.add('show');
+}
+function _talherResponder(r) {
+  _talherResp = r;
+  const ov = document.getElementById('talherOverlay'); if (ov) ov.classList.remove('show');
+  const cs = document.getElementById('cartContent');
+  if (cs && typeof checkoutStep !== 'undefined' && checkoutStep === 1 && document.getElementById('cartOverlay')?.classList.contains('show')) renderCartContent();
+  _ketchupVerificar();
+}
+// Linha da sacola (etapa 1) para conferir/trocar a resposta.
+function _talherLinhaSacola() {
+  const n = _qtdRefeicoes(); if (!n) return '';
+  const txt = _talherResp === 'sim' ? 'Sim, mandar talher' : _talherResp === 'nao' ? 'Não precisa' : 'Não respondido';
+  return '<div onclick="_talherAbrir()" style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin:10px 0;border:1px solid var(--border, #333);border-radius:12px;cursor:pointer">'
+    + '<span style="font-size:1.3rem">🍴</span><div style="flex:1;font-size:14px"><b>Talher descartável</b><div style="font-size:12px;color:var(--text2)">' + txt + '</div></div>'
+    + '<span style="font-size:12px;color:var(--orange);font-weight:600">trocar</span></div>';
+}
+// Campos que vão no pedido (só quando há refeição e o cliente respondeu).
+function _talherCampos(itens) {
+  const n = _qtdRefeicoes(itens);
+  if (!n || _talherResp === null) return {};
+  return _talherResp === 'sim'
+    ? { talher: true, talherQtd: n, obs: 'TALHER DESCARTÁVEL: SIM (' + n + ')' }
+    : { talher: false, obs: 'TALHER DESCARTÁVEL: NÃO' };
+}
+
+// ── Ketchup sachê (Fred, 05/12/2026) — mesmo desenho do talher ────────────────────────────────
+// Entrou lanche (categoria "Burger") na sacola → pergunta UMA vez se quer ketchup sachê.
+// Vale para o pedido todo (quantidade = nº de lanches) e vai na comanda (pedido.obs + pedido.ketchup).
+// Sem lanche na sacola, a resposta é esquecida. Se a pergunta do talher estiver aberta, espera ela.
+// SÓ a Joey (o sachê é da operação dela; os outros restaurantes não veem a pergunta).
+let _ketchupResp = null;   // null = não perguntado · 'sim' · 'nao'
+function _ehLanche(id) {
+  if (typeof slug !== 'undefined' && slug !== 'joey') return false;
+  const p = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find(x => String(x.id) === String(id));
+  return !!(p && /^burger/.test(String(p.categoria || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
+}
+function _qtdLanches(lista) { return (lista || cart).reduce((s, i) => s + (_ehLanche(i.id) ? (i.qty || 1) : 0), 0); }
+function _ketchupVerificar() {
+  if (_qtdLanches() === 0) { _ketchupResp = null; return; }
+  const ov = document.getElementById('ketchupOverlay');
+  if (_ketchupResp !== null || (ov && ov.classList.contains('show'))) return;
+  if (document.getElementById('talherOverlay')?.classList.contains('show')) return;
+  _ketchupAbrir();
+}
+function _ketchupAbrir() {
+  let ov = document.getElementById('ketchupOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'overlay'; ov.id = 'ketchupOverlay';
+    ov.style.cssText = 'z-index:1000;align-items:center;padding:0 1rem';
+    ov.innerHTML = '<div class="sheet" style="border-radius:20px;max-width:420px;text-align:center;animation:scaleIn .2s ease">'
+      + '<div style="font-size:3rem;line-height:1;margin:.25rem 0 .75rem">🍅</div>'
+      + '<div class="sheet-title" style="margin-bottom:.4rem">Quer ketchup sachê?</div>'
+      + '<p style="color:var(--text2);font-size:14px;margin:0 0 1.25rem">Mandamos junto com o seu lanche.</p>'
+      + '<button class="btn-main" onclick="_ketchupResponder(\'sim\')">Sim, mandar ketchup</button>'
+      + '<button class="btn-secondary" onclick="_ketchupResponder(\'nao\')">Não precisa</button></div>';
+    document.body.appendChild(ov);
+  }
+  ov.classList.add('show');
+}
+function _ketchupResponder(r) {
+  _ketchupResp = r;
+  const ov = document.getElementById('ketchupOverlay'); if (ov) ov.classList.remove('show');
+  const cs = document.getElementById('cartContent');
+  if (cs && typeof checkoutStep !== 'undefined' && checkoutStep === 1 && document.getElementById('cartOverlay')?.classList.contains('show')) renderCartContent();
+}
+function _ketchupLinhaSacola() {
+  const n = _qtdLanches(); if (!n) return '';
+  const txt = _ketchupResp === 'sim' ? 'Sim, mandar ketchup' : _ketchupResp === 'nao' ? 'Não precisa' : 'Não respondido';
+  return '<div onclick="_ketchupAbrir()" style="display:flex;align-items:center;gap:10px;padding:12px 14px;margin:10px 0;border:1px solid var(--border, #333);border-radius:12px;cursor:pointer">'
+    + '<span style="font-size:1.3rem">🍅</span><div style="flex:1;font-size:14px"><b>Ketchup sachê</b><div style="font-size:12px;color:var(--text2)">' + txt + '</div></div>'
+    + '<span style="font-size:12px;color:var(--orange);font-weight:600">trocar</span></div>';
+}
+function _ketchupCampos(itens) {
+  const n = _qtdLanches(itens);
+  if (!n || _ketchupResp === null) return {};
+  return _ketchupResp === 'sim' ? { ketchup: true, ketchupQtd: n } : { ketchup: false };
+}
+// Talher + ketchup juntos no pedido; o `obs` do pedido leva as duas respostas (uma não apaga a outra).
+function _perguntasCampos(itens) {
+  const t = _talherCampos(itens), k = _ketchupCampos(itens);
+  const obs = [t.obs, k.ketchup === true ? 'KETCHUP SACHÊ: SIM (' + k.ketchupQtd + ')' : k.ketchup === false ? 'KETCHUP SACHÊ: NÃO' : ''].filter(Boolean).join(' · ');
+  const r = { ...t, ...k };
+  if (obs) r.obs = obs; else delete r.obs;
+  return r;
 }
 
 // ── PREÇO CANÔNICO DO ITEM (mesma fórmula do painel/garçom/NFC-e) ────────────
@@ -1754,6 +1981,8 @@ function renderStepCart(el) {
     <div class="step-label">Etapa 1 de 3 — Revisar pedido</div>
     <div class="sheet-title">Seu Carrinho 🛒</div>
     ${itens}
+    ${_talherLinhaSacola()}
+    ${_ketchupLinhaSacola()}
     <div class="cart-total">
       <span>Total</span>
       <span>R$ ${cartTotal().toFixed(2).replace('.',',')}</span>
@@ -1992,6 +2221,8 @@ function onSemNumero(cb) {
 function renderStepDados(el) {
   const _mesaNum = sessionStorage.getItem('mesaAtiva');
   if (_mesaNum && !tipoEntrega) tipoEntrega = 'local';
+  // O dono pode ter desligado a forma que estava escolhida (ou a loja só oferecer uma).
+  _ajustarTipoEntrega(_mesaNum);
   const c = clienteData || {};
   const cEnd = _enderecoSalvo() || {};
   // `ativo !== false` = o restaurante esta entregando la agora. Bairro antigo nao
@@ -2047,31 +2278,15 @@ function renderStepDados(el) {
     </div>
     <div class="form-group">
       <label class="form-label">Tipo de entrega *</label>
-      ${_mesaNum ? `
-        <div class="delivery-grid" style="grid-template-columns:1fr 1fr">
-          <div class="delivery-option ${tipoEntrega!=='retirada'?'selected':''}" onclick="setEntrega('local')">
-            <span class="del-icon">🍽️</span>
-            <span class="del-name">No local</span>
-          </div>
-          <div class="delivery-option ${tipoEntrega==='retirada'?'selected':''}" onclick="setEntrega('retirada')">
-            <span class="del-icon">🥡</span>
-            <span class="del-name">Para levar</span>
-          </div>
-        </div>` : `
-        <div class="delivery-grid">
-          <div class="delivery-option ${tipoEntrega==='delivery'?'selected':''}" onclick="setEntrega('delivery')">
-            <span class="del-icon">🛵</span>
-            <span class="del-name">Delivery</span>
-          </div>
-          <div class="delivery-option ${tipoEntrega==='retirada'?'selected':''}" onclick="setEntrega('retirada')">
-            <span class="del-icon">🏠</span>
-            <span class="del-name">Retirada</span>
-          </div>
-          <div class="delivery-option ${tipoEntrega==='local'?'selected':''}" onclick="setEntrega('local')">
-            <span class="del-icon">🍽️</span>
-            <span class="del-name">No local</span>
-          </div>
-        </div>`}
+      ${(() => {
+        const op = _opcoesEntrega(_mesaNum);
+        const cols = (_mesaNum || op.length === 2) ? 'grid-template-columns:1fr 1fr' : '';
+        return `<div class="delivery-grid" style="${cols}">` + op.map(o => `
+          <div class="delivery-option ${tipoEntrega === o.key ? 'selected' : ''}" onclick="setEntrega('${o.key}')">
+            <span class="del-icon">${o.icon}</span>
+            <span class="del-name">${o.nome}</span>
+          </div>`).join('') + '</div>';
+      })()}
     </div>
     <div id="enderecoFields" style="display:${tipoEntrega==='delivery'?'block':'none'}">
       <div class="form-group">
@@ -2140,6 +2355,35 @@ function onBairroChange(sel) {
     bairroSelecionado = null;
     const info = document.getElementById('taxaInfo');
     if (info) info.style.display = 'none';
+  }
+}
+
+// Quais formas de atendimento a loja oferece AGORA (config/loja.modos, do painel).
+// Campo ausente = ligado — loja que nunca mexeu nisso segue com as três.
+function _modosAtivos() {
+  const m = CONFIG.modos || {};
+  return { delivery: m.delivery !== false, retirada: m.retirada !== false, local: m.local !== false };
+}
+// As opções que aparecem no checkout, na ordem. Com mesa (QR na mesa) o cliente já
+// está dentro da loja: delivery não faz sentido ali.
+function _opcoesEntrega(mesa) {
+  const on = _modosAtivos();
+  const todas = mesa
+    ? [{ key: 'local', icon: '🍽️', nome: 'No local' }, { key: 'retirada', icon: '🥡', nome: 'Para levar' }]
+    : [{ key: 'delivery', icon: '🛵', nome: 'Delivery' },
+       { key: 'retirada', icon: '🏠', nome: 'Retirada' },
+       { key: 'local',    icon: '🍽️', nome: 'No local' }];
+  const ativas = todas.filter(o => on[o.key]);
+  // Trava de segurança: se tudo foi desligado, mostra tudo. Ficar sem nenhuma opção
+  // deixaria o cliente com o carrinho pronto e sem botão pra finalizar.
+  return ativas.length ? ativas : todas;
+}
+// O tipo escolhido ainda existe? Senão, cai na primeira opção disponível.
+function _ajustarTipoEntrega(mesa) {
+  const op = _opcoesEntrega(mesa);
+  if (!op.some(o => o.key === tipoEntrega)) {
+    tipoEntrega = op[0].key;
+    if (tipoEntrega !== 'delivery') { bairroSelecionado = null; _gpsEntrega = null; }
   }
 }
 
@@ -2347,12 +2591,57 @@ async function _garantirAuthValida() {
   return auth.currentUser;
 }
 
+// Item que saiu do cardápio (esgotado, desativado, categoria oculta) enquanto o cliente montava a sacola.
+// Fred, 13/11/2026: Pizza foi ocultada às 20h03 e às 20h11 entrou um pedido com 2 pizzas que já estavam na
+// sacola. Tira da sacola na hora em que o cardápio muda e confere de novo no "Finalizar".
+// Só confere com as receitas carregadas (no começo, ou na queda para o cardápio padrão, não mexe).
+function _tirarIndisponiveisDaSacola() {
+  if (!_receitasOk || _enviandoPedido || !cart.length || checkoutStep === 4) return [];
+  const ok = new Set(CARDAPIO.map(p => String(p.id)));
+  const fora = cart.filter(i => !ok.has(String(i.id)));
+  if (fora.length) cart = cart.filter(i => ok.has(String(i.id)));
+  return fora;
+}
+function _msgIndisponiveis(fora) {
+  const nomes = [...new Set(fora.map(i => i.nome))].join(', ');
+  return (fora.length > 1 ? `😕 Estes itens acabaram agora e saíram da sua sacola: ${nomes}.` : `😕 ${nomes} acabou agora e saiu da sua sacola.`) +
+    (cart.length ? '' : '\n\nSua sacola ficou vazia, escolha outro item no cardápio.');
+}
+function _avisarIndisponiveisNaSacola() {
+  const fora = _tirarIndisponiveisDaSacola();
+  if (!fora.length) return;
+  updateCartBtn(); renderProducts();
+  if (document.getElementById('cartOverlay').classList.contains('show')) { checkoutStep = 1; renderCartContent(); }
+  alert(_msgIndisponiveis(fora));
+}
+
 function finalizarPedido() {
+  // Sacola vazia nunca vira pedido (Fred, 14/11/2026: #37018 e #37026 saíram com 0 itens).
+  if (!cart.length || !cart.some(i => (i.qty || 0) > 0)) {
+    alert('Sua sacola está vazia. Escolha seus itens no cardápio antes de finalizar.');
+    checkoutStep = 1; renderCartContent(); updateCartBtn();
+    return;
+  }
   if (!formaPag) { alert('Selecione a forma de pagamento.'); return; }
+  if (_enviandoPedido) return;
+  {
+    const fora = _tirarIndisponiveisDaSacola();
+    if (fora.length) {
+      updateCartBtn(); renderProducts();
+      checkoutStep = 1; renderCartContent();
+      alert(_msgIndisponiveis(fora));
+      return;
+    }
+  }
   if (formaPag === 'balcao') formaPag = 'local'; // mesa: pagamento no balcão — registra como 'local'
   const btn = document.getElementById('btnFinalizar');
   btn.textContent = 'Enviando pedido...';
   btn.disabled = true;
+  // Foto da sacola NO CLIQUE: o envio é assíncrono (auth + contador) e, se o cardápio atualizar no meio
+  // (estoque baixando, item ocultado), a sacola global podia ser esvaziada e o pedido ir com 0 itens.
+  const _itensPedido = cart.map(i => Object.assign({}, i));
+  const _subtotalPedido = cartTotal();
+  _enviandoPedido = true;
 
   const troco = formaPag==='dinheiro' && document.getElementById('fTroco')
     ? parseFloat(document.getElementById('fTroco').value)||0 : 0;
@@ -2393,11 +2682,11 @@ function finalizarPedido() {
           hora: new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
           data: new Date().toLocaleDateString('pt-BR'),
           cliente: clienteData,
-          itens: cart,
-          subtotal: cartTotal(),
+          itens: _itensPedido,
+          subtotal: _subtotalPedido,
           entrega: tipoEntrega,
           taxaEntrega: taxaEntregaAtual(),
-          total: cartTotal() + taxaEntregaAtual(),
+          total: _subtotalPedido + taxaEntregaAtual(),
           pagamento: formaPag,
           troco: troco,
           status: 'novo',
@@ -2407,6 +2696,8 @@ function finalizarPedido() {
           // buraco como se fosse outra coisa. NÃO confundir com `entrega` (delivery/
           // retirada/local), que é o TIPO DE VENDA e sempre esteve correto.
           origem: 'cardapio',
+          ..._perguntasCampos(_itensPedido),
+          ...(() => { const pv = sessionStorage.getItem('mesaAtiva') ? null : _previsaoParaGravar(tipoEntrega, Date.now()); return pv ? { previsao: pv } : {}; })(),
           ...(sessionStorage.getItem('mesaAtiva') ? { mesa: sessionStorage.getItem('mesaAtiva') } : {}),
           // GPS do cliente (opcional) — campos próprios, separados dos geo* da geocodificação.
           ...(tipoEntrega === 'delivery' && _gpsEntrega ? {
@@ -2418,6 +2709,7 @@ function finalizarPedido() {
       });
     })
     .then(pedido => {
+      _enviandoPedido = false;
       ultimoPedido = pedido;
       const _mesaAtiva = sessionStorage.getItem('mesaAtiva');
       if (_mesaAtiva) atualizarMesaComPedido(pedido, _mesaAtiva);
@@ -2433,6 +2725,7 @@ function finalizarPedido() {
       _gpsEntrega = null;  // a coordenada era deste pedido; o próximo pede de novo
     })
     .catch(err => {
+      _enviandoPedido = false;
       const code = (err && err.code) ? String(err.code) : '';
       const msg  = (err && err.message) ? err.message : String(err);
       console.error('[finalizarPedido] FALHA ao enviar pedido — code:', code || '(sem código)', '| message:', msg, err);
@@ -2511,7 +2804,10 @@ function renderStepSucesso(el) {
   if (ultimoPedido?.pagamento === 'pix') { renderStepPix(el); return; }
   const pedido = ultimoPedido || {};
   const tipo = pedido.entrega || tipoEntrega;
-  const tempoLabel = tipo === 'delivery'
+  const pv = pedido.previsao;
+  const tempoLabel = (pv && isFinite(pv.de) && isFinite(pv.ate) && tipo !== 'local')
+    ? `${pv.de}-${pv.ate} min ${tipo === 'delivery' ? '🛵' : '🏠'}`
+    : tipo === 'delivery'
     ? `${CONFIG.tempo_delivery} 🛵`
     : tipo === 'local'
     ? `${CONFIG.tempo_local} 🍽️`
@@ -2527,6 +2823,7 @@ function renderStepSucesso(el) {
         Aguarde a confirmação — em breve entraremos em contato, <strong>${clienteData?.nome?.split(' ')[0]||'cliente'}!</strong><br><br>
         Tipo: <strong>${tipoLabel}</strong><br>
         Tempo estimado: <strong>${tempoLabel}</strong>
+        ${pv && pv.auto && isFinite(pv.fila) ? `<br><span style="font-size:.85em;opacity:.8">Calculado agora pela fila da cozinha: ${pv.fila === 0 ? 'cozinha tranquila' : pv.fila + (pv.fila === 1 ? ' pedido' : ' pedidos') + ' na frente'}.</span>` : ''}
       </div>
       <button class="btn-main" onclick="closeCart();openMeusPedidos()" style="margin-top:1.5rem">📋 Acompanhar meu pedido</button>
       <button class="btn-secondary" onclick="closeCart()">Fazer novo pedido</button>
@@ -2610,16 +2907,16 @@ function renderInfoLoja() {
   const horarios = CONFIG.horarios || {};
 
   const diasAtivos = DIAS.map((nome, i) => {
-    const h = horarios[i];
-    if (!h || !h.ativo) return null;
-    return { nome, abre: h.abre || '', fecha: h.fecha || '' };
+    const turnos = _turnosDoDia(horarios[i]);
+    if (!turnos.length) return null;
+    return { nome, turnos };
   }).filter(Boolean);
 
   const horariosHtml = diasAtivos.length
     ? diasAtivos.map(d => `
         <div class="info-row">
           <span class="info-day">${d.nome}</span>
-          <span class="info-hours">${d.abre} – ${d.fecha}</span>
+          <span class="info-hours">${d.turnos.map(t => `${t.abre} – ${t.fecha}`).join('<br>')}</span>
         </div>`).join('')
     : `<p style="font-size:13px;color:var(--text3);padding:6px 0">Horários não configurados.</p>`;
 
