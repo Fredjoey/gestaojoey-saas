@@ -1312,22 +1312,14 @@ body.suporte-on #botAlertBanner{top:36px}
         </div>
 
         <div class="card-box" id="secaoSenhaRel">
-          <div class="section-lbl" style="margin-top:0">🔒 Senha dos relatórios</div>
-          <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Com senha, a aba <b>Relatórios</b> pede a senha antes de abrir. Depois de digitada, fica liberada enquanto estiver aberta e por mais <b>5 minutos</b> depois de sair dela, neste computador.</p>
+          <div class="section-lbl" style="margin-top:0">🔒 Senha nos relatórios</div>
+          <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Ligado, a aba <b>Relatórios</b> pede a <b>senha do login do painel</b> antes de abrir. Depois de digitada, fica liberada enquanto estiver aberta e por mais <b>5 minutos</b> depois de sair dela, neste computador.</p>
           <div id="relSenhaStatus" style="font-size:13px;margin-bottom:10px"></div>
-          <div style="display:grid;grid-template-columns:150px minmax(0,220px);gap:8px;align-items:center">
-            <label for="relSenhaAtual" id="relSenhaAtualLbl" style="font-size:12px;color:var(--text2)">Senha atual</label>
-            <input class="fi" id="relSenhaAtual" type="password" autocomplete="off">
-            <label for="relSenhaNova" style="font-size:12px;color:var(--text2)">Nova senha</label>
-            <input class="fi" id="relSenhaNova" type="password" autocomplete="new-password" placeholder="mín. 4 caracteres">
-            <label for="relSenhaNova2" style="font-size:12px;color:var(--text2)">Repita a nova</label>
-            <input class="fi" id="relSenhaNova2" type="password" autocomplete="new-password">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input class="fi" id="relSenhaLogin" type="password" autocomplete="current-password" placeholder="Senha do login do painel" style="max-width:240px" onkeydown="if(event.key==='Enter')relSenhaAlternar()">
+            <button class="btn btn-primary btn-sm" id="relSenhaToggleBtn" onclick="relSenhaAlternar()">Ligar a senha</button>
           </div>
           <div id="relSenhaMsg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
-          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-            <button class="btn btn-primary btn-sm" onclick="relSenhaSalvar()">Salvar senha</button>
-            <button class="btn btn-ghost btn-sm" id="relSenhaRemoverBtn" onclick="relSenhaRemover()">Remover senha</button>
-          </div>
         </div>
 
         <div class="card-box" id="secaoIfoodConexao">
@@ -2058,7 +2050,7 @@ body.suporte-on #botAlertBanner{top:36px}
       <div class="modal-title">🔒 Relatórios</div>
       <button class="modal-close" onclick="relSenhaCancelar()">✕</button>
     </div>
-    <label for="relSenhaInput" style="display:block;font-size:13px;color:var(--text2);margin-bottom:8px">Digite a senha para abrir os relatórios.</label>
+    <label for="relSenhaInput" style="display:block;font-size:13px;color:var(--text2);margin-bottom:8px">Digite a senha do login do painel para abrir os relatórios.</label>
     <input class="fi" id="relSenhaInput" type="password" autocomplete="off" style="width:100%;box-sizing:border-box" onkeydown="if(event.key==='Enter')relSenhaEntrar()">
     <div id="relSenhaErro" style="font-size:13px;color:#ef4444;margin-top:8px;min-height:18px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:.75rem;">
@@ -2980,7 +2972,7 @@ function getDefaultCardapio() {
 }
 
 function showPanel(panel, navEl) {
-  // 🔒 Relatórios com senha (config/painel.senhaRelatorios): sem liberação, abre o pedido de senha e NÃO troca de aba.
+  // 🔒 Relatórios com senha (config/painel.relatoriosComSenha = senha do LOGIN): sem liberação, abre o pedido de senha e NÃO troca de aba.
   if (panel === 'relatorios' && !_relPodeAbrir()) { _relPedirSenha(navEl); return; }
   const titulos={pedidos:'Meus Pedidos',salao:'🍽️ Salão',caixa:'💰 Fechamento de Caixa',cardapio:'Gestor de Cardápio',relatorios:'Relatórios',clientes:'Relatório de Clientes',fiscal:'Fiscal',config:'Configurações',robo:'🤖 Robô',whatsapp:'📱 Conexão WhatsApp'};
   ['pedidos','salao','caixa','cardapio','relatorios','clientes','fiscal','config','robo','whatsapp'].forEach(p => {
@@ -4329,13 +4321,14 @@ async function carregarAutoAceitar() {
 }
 
 // ── 🔒 Senha dos relatórios ─────────────────────────────────────────────────────────────────────────────
-// config/painel.senhaRelatorios = { hash, salt, em } (SHA-256 de salt:senha; a senha nunca é gravada).
-// É uma TRAVA DE TELA para a equipe que usa o mesmo login: quem tem o login do dono continua podendo ler os dados
-// por outros caminhos. Sem o campo, nada muda (os outros tenants não veem diferença).
+// Opcional por loja: config/painel.relatoriosComSenha === true → a aba Relatórios pede a SENHA DO LOGIN do painel
+// (conferida no Firebase Auth com reauthenticate — nada de senha é gravado). Pedido do Fred, 04/12/2026: funcionário
+// no salão usa o painel já logado, mas não sabe a senha.
+// É uma TRAVA DE TELA: quem tem o login continua podendo ler os dados por outros caminhos.
 // Liberação: em memória + sessionStorage (sobrevive a um F5) — vale enquanto os relatórios estão abertos e por
-// REL_LIBERA_MS depois de sair deles. `_relSenhaCfg`: undefined = ainda não leu · null = sem senha · objeto = com senha.
+// REL_LIBERA_MS depois de sair deles. `_relTrava`: undefined = ainda não leu · false = sem trava · true = com trava.
 const REL_LIBERA_MS = 5 * 60 * 1000;
-let _relSenhaCfg;
+let _relTrava;
 let _relLiberadoAte = 0;
 let _relNavPendente = null;
 try { _relLiberadoAte = Number(sessionStorage.getItem('relLiberadoAte')) || 0; } catch (e) {}
@@ -4349,39 +4342,43 @@ function _relNaTela() {
   return !!el && el.style.display !== 'none';
 }
 function _relPodeAbrir() {
-  if (_relSenhaCfg === null) return true;                      // sem senha configurada
-  if (_relSenhaCfg === undefined) return false;                // ainda não sabe: pergunta (lê na hora, abaixo)
+  if (_relTrava === false) return true;                        // trava desligada
+  if (_relTrava === undefined) return false;                   // ainda não sabe: pergunta (lê na hora, abaixo)
   return Date.now() < _relLiberadoAte;
 }
 function _relSenhaOuvir() {
   if (!slug) return;
   db.doc(`clientes/${slug}/config/painel`).onSnapshot(snap => {
-    const sr = snap.exists ? snap.data().senhaRelatorios : null;
-    _relSenhaCfg = (sr && sr.hash && sr.salt) ? sr : null;
+    _relTrava = snap.exists && snap.data().relatoriosComSenha === true;
     _relSenhaRenderCfg();
   }, e => console.error('[REL-SENHA] leitura:', e));
 }
 // Enquanto os relatórios estão na tela, a liberação se renova (o "5 min" conta a partir de quando sai deles).
-setInterval(() => { if (_relSenhaCfg && _relNaTela() && Date.now() < _relLiberadoAte) _relSetLiberado(Date.now() + REL_LIBERA_MS); }, 30000);
+setInterval(() => { if (_relTrava && _relNaTela() && Date.now() < _relLiberadoAte) _relSetLiberado(Date.now() + REL_LIBERA_MS); }, 30000);
 
-async function _relHash(salt, senha) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + senha));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
+// Confere a senha do LOGIN atual. { ok } ou { ok:false, msg }.
 async function _relConfere(senha) {
-  if (!_relSenhaCfg) return false;
-  return (await _relHash(_relSenhaCfg.salt, senha)) === _relSenhaCfg.hash;
+  const u = firebase.auth().currentUser;
+  if (!u || !u.email) return { ok: false, msg: 'Entre no painel de novo e tente outra vez.' };
+  try {
+    await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, senha));
+    return { ok: true };
+  } catch (e) {
+    const c = (e && e.code) || '';
+    if (c === 'auth/too-many-requests') return { ok: false, msg: 'Muitas tentativas erradas. Espere alguns minutos.' };
+    if (c === 'auth/network-request-failed') return { ok: false, msg: 'Sem internet para conferir a senha.' };
+    return { ok: false, msg: 'Senha incorreta.' };
+  }
 }
 
 async function _relPedirSenha(navEl) {
   _relNavPendente = navEl || null;
-  if (_relSenhaCfg === undefined) {                            // painel recém-aberto: lê antes de decidir
+  if (_relTrava === undefined) {                               // painel recém-aberto: lê antes de decidir
     try {
       const snap = await db.doc(`clientes/${slug}/config/painel`).get();
-      const sr = snap.exists ? snap.data().senhaRelatorios : null;
-      _relSenhaCfg = (sr && sr.hash && sr.salt) ? sr : null;
+      _relTrava = snap.exists && snap.data().relatoriosComSenha === true;
     } catch (e) { console.error('[REL-SENHA] leitura:', e); }
-    if (_relSenhaCfg === null) { showPanel('relatorios', navEl); return; }
+    if (_relTrava === false) { showPanel('relatorios', navEl); return; }
   }
   const inp = document.getElementById('relSenhaInput');
   inp.value = '';
@@ -4393,15 +4390,16 @@ function relSenhaCancelar() {
   document.getElementById('relSenhaModal').style.display = 'none';
   _relNavPendente = null;
 }
+let _relConferindo = false;
 async function relSenhaEntrar() {
+  if (_relConferindo) return;
   const inp = document.getElementById('relSenhaInput');
   const erro = document.getElementById('relSenhaErro');
   if (!inp.value) { erro.textContent = 'Digite a senha.'; return; }
-  if (!(await _relConfere(inp.value))) {
-    erro.textContent = 'Senha incorreta.';
-    inp.value = ''; inp.focus();
-    return;
-  }
+  _relConferindo = true; erro.textContent = 'Conferindo…';
+  const r = await _relConfere(inp.value);
+  _relConferindo = false;
+  if (!r.ok) { erro.textContent = r.msg; inp.value = ''; inp.focus(); return; }
   _relSetLiberado(Date.now() + REL_LIBERA_MS);
   const nav = _relNavPendente;
   relSenhaCancelar();
@@ -4413,52 +4411,38 @@ function relBloquearAgora() {
 }
 
 function _relSenhaRenderCfg() {
-  const tem = !!_relSenhaCfg;
   const st = document.getElementById('relSenhaStatus');
-  if (st) st.innerHTML = tem
-    ? '<span style="color:#22c55e;font-weight:600">🔒 Ativa</span> — a aba Relatórios pede senha.'
-    : '<span style="color:var(--text3)">Sem senha</span> — a aba Relatórios abre direto.';
-  const show = (id, v) => { const el = document.getElementById(id); if (el) el.style.display = v ? '' : 'none'; };
-  show('relSenhaAtual', tem); show('relSenhaAtualLbl', tem); show('relSenhaRemoverBtn', tem);
-  show('btnRelBloquear', tem);
+  if (st) st.innerHTML = _relTrava
+    ? '<span style="color:#22c55e;font-weight:600">🔒 Ativa</span> — a aba Relatórios pede a senha do login.'
+    : '<span style="color:var(--text3)">Desligada</span> — a aba Relatórios abre direto.';
+  const b = document.getElementById('relSenhaToggleBtn');
+  if (b) b.textContent = _relTrava ? 'Desligar a senha' : 'Ligar a senha';
+  const bl = document.getElementById('btnRelBloquear');
+  if (bl) bl.style.display = _relTrava ? '' : 'none';
 }
 function _relMsg(txt, erro) {
   const el = document.getElementById('relSenhaMsg');
   if (el) { el.textContent = txt; el.style.color = erro ? '#ef4444' : '#22c55e'; }
 }
-function _relLimparCampos() {
-  ['relSenhaAtual', 'relSenhaNova', 'relSenhaNova2'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-}
-async function relSenhaSalvar() {
-  const atual = document.getElementById('relSenhaAtual').value;
-  const nova  = document.getElementById('relSenhaNova').value;
-  const nova2 = document.getElementById('relSenhaNova2').value;
-  if (_relSenhaCfg && !(await _relConfere(atual))) { _relMsg('A senha atual não confere.', true); return; }
-  if (nova.length < 4) { _relMsg('A nova senha precisa de pelo menos 4 caracteres.', true); return; }
-  if (nova !== nova2)  { _relMsg('As duas senhas novas não são iguais.', true); return; }
-  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+// Ligar E desligar pedem a senha do login (o funcionário não liga/desliga sem saber a senha).
+async function relSenhaAlternar() {
+  const campo = document.getElementById('relSenhaLogin');
+  const senha = campo.value;
+  if (!senha) { _relMsg('Digite a senha do login do painel.', true); return; }
+  _relMsg('Conferindo…');
+  const r = await _relConfere(senha);
+  campo.value = '';
+  if (!r.ok) { _relMsg(r.msg, true); return; }
+  const ligar = !_relTrava;
   try {
-    const hash = await _relHash(salt, nova);
-    await db.doc(`clientes/${slug}/config/painel`).set({ senhaRelatorios: { hash, salt, em: Date.now() } }, { merge: true });
-    _relLimparCampos();
+    await db.doc(`clientes/${slug}/config/painel`).set({ relatoriosComSenha: ligar }, { merge: true });
+    _relTrava = ligar;
     _relSetLiberado(0);
-    _relMsg('Senha salva. A aba Relatórios agora pede a senha.');
+    _relSenhaRenderCfg();
+    _relMsg(ligar ? 'Pronto: a aba Relatórios agora pede a senha do login.' : 'Pronto: a aba Relatórios abre direto.');
   } catch (e) {
     console.error('[REL-SENHA] salvar:', e);
-    _relMsg('Não consegui salvar a senha. Tente de novo.', true);
-  }
-}
-async function relSenhaRemover() {
-  if (!_relSenhaCfg) return;
-  const atual = document.getElementById('relSenhaAtual').value;
-  if (!(await _relConfere(atual))) { _relMsg('Digite a senha atual para remover.', true); return; }
-  try {
-    await db.doc(`clientes/${slug}/config/painel`).set({ senhaRelatorios: firebase.firestore.FieldValue.delete() }, { merge: true });
-    _relLimparCampos();
-    _relMsg('Senha removida. A aba Relatórios abre direto.');
-  } catch (e) {
-    console.error('[REL-SENHA] remover:', e);
-    _relMsg('Não consegui remover a senha. Tente de novo.', true);
+    _relMsg('Não consegui salvar. Tente de novo.', true);
   }
 }
 

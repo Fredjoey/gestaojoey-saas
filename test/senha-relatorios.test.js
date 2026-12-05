@@ -1,37 +1,56 @@
-// 🔒 Senha da aba Relatórios (04/12/2026): config/painel.senhaRelatorios = { hash, salt, em }. Sem senha nada muda;
-// com senha a aba pede a senha e fica liberada por 5 min depois de sair dela. Roda com `npm test`.
+// 🔒 Senha da aba Relatórios (04/12/2026): opcional por loja (config/painel.relatoriosComSenha). Ligado, a aba pede a
+// SENHA DO LOGIN do painel (reauthenticate no Firebase Auth — nada de senha gravado; trocou a senha do login, trocou
+// aqui) e fica liberada por 5 min depois de sair dela. Roda com `npm test`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { carregar } = require('./sandbox');
 
-function painel() {
+// Auth falso: a "senha do login" é `senhaLogin` (mudar a variável = trocar a senha do painel).
+function painel(senhaLogin = 'joey2026') {
   const a = carregar('painel.html');
   a.rodar("slug = 'teste'");
+  const estado = { senha: senhaLogin, tentativas: 0 };
+  const auth = () => ({
+    currentUser: {
+      email: 'dono@joey.app.br',
+      reauthenticateWithCredential: async (cred) => {
+        estado.tentativas++;
+        if (cred.senha !== estado.senha) { const e = new Error('x'); e.code = 'auth/invalid-credential'; throw e; }
+        return {};
+      },
+    },
+  });
+  auth.EmailAuthProvider = { credential: (email, senha) => ({ email, senha }) };
+  a.ctx.firebase.auth = auth;
+  a.estado = estado;
   return a;
 }
-const val = (a, id, v) => { a.elementos[id] = a.elementos[id] || a.ctx.document.getElementById(id); a.ctx.document.getElementById(id).value = v; };
+const val = (a, id, v) => { a.ctx.document.getElementById(id).value = v; };
 const aberto = (a) => a.ctx.document.getElementById('panel-relatorios').style.display === 'flex';
 const modal = (a) => a.ctx.document.getElementById('relSenhaModal').style.display === 'flex';
 
-test('sem senha configurada: Relatórios abre direto (nada muda para quem não usa)', () => {
+test('trava desligada (padrão): Relatórios abre direto — nada muda para quem não usa', () => {
   const a = painel();
-  a.rodar('_relSenhaCfg = null');
+  a.rodar('_relTrava = false');
   a.rodar("showPanel('relatorios', null)");
   assert.equal(aberto(a), true);
   assert.equal(modal(a), false);
 });
 
-test('com senha: pede a senha, recusa a errada, abre com a certa e não pede de novo por 5 min', async () => {
+test('ligar exige a senha do login; depois pede a senha, recusa a errada, abre com a certa e não pede por 5 min', async () => {
   const a = painel();
-  a.rodar('_relSenhaCfg = null');
-  val(a, 'relSenhaNova', 'joey2026'); val(a, 'relSenhaNova2', 'joey2026');
-  await a.rodar('relSenhaSalvar()');
-  const w = a.fs.escritas.find((e) => e.path === 'clientes/teste/config/painel' && e.data.senhaRelatorios);
-  assert.ok(w, 'gravou a senha em config/painel');
-  assert.ok(!JSON.stringify(w.data).includes('joey2026'), 'a senha em texto NÃO é gravada');
+  a.rodar('_relTrava = false');
+
+  val(a, 'relSenhaLogin', 'errada');
+  await a.rodar('relSenhaAlternar()');
+  assert.equal(a.fs.escritas.filter((e) => e.path === 'clientes/teste/config/painel').length, 0, 'senha errada não liga');
+
+  val(a, 'relSenhaLogin', 'joey2026');
+  await a.rodar('relSenhaAlternar()');
+  const w = a.fs.escritas.find((e) => e.path === 'clientes/teste/config/painel');
+  assert.equal(w.data.relatoriosComSenha, true);
   assert.equal(w.opts && w.opts.merge, true, 'merge: não apaga o autoAceitar');
-  a.ctx.__sr = w.data.senhaRelatorios;
-  a.rodar('_relSenhaCfg = __sr');
+  assert.ok(!JSON.stringify(w.data).includes('joey2026'), 'nenhuma senha é gravada');
 
   a.rodar("showPanel('pedidos', null)");
   a.rodar("showPanel('relatorios', null)");
@@ -45,7 +64,7 @@ test('com senha: pede a senha, recusa a errada, abre com a certa e não pede de 
 
   val(a, 'relSenhaInput', 'joey2026');
   await a.rodar('relSenhaEntrar()');
-  assert.equal(aberto(a), true, 'abriu com a senha certa');
+  assert.equal(aberto(a), true, 'abriu com a senha do login');
 
   a.rodar("showPanel('pedidos', null)");
   a.ctx.document.getElementById('relSenhaModal').style.display = 'none';
@@ -60,26 +79,29 @@ test('com senha: pede a senha, recusa a errada, abre com a certa e não pede de 
   assert.equal(modal(a), true);
 });
 
-test('🔒 Bloquear fecha na hora; trocar e remover a senha exigem a senha atual', async () => {
-  const a = painel();
-  a.ctx.__sr = { salt: 'ab', hash: await (async () => { const b = await require('crypto').webcrypto.subtle.digest('SHA-256', new TextEncoder().encode('ab:1234')); return Buffer.from(b).toString('hex'); })() };
-  a.rodar('_relSenhaCfg = __sr; _relSetLiberado(Date.now() + 60000)');
+test('trocou a senha do login → a dos relatórios troca junto; Bloquear fecha na hora; desligar exige a senha', async () => {
+  const a = painel('antiga1');
+  a.rodar('_relTrava = true');
+  a.estado.senha = 'nova2026';                                // dono trocou a senha do painel
+
   a.rodar("showPanel('relatorios', null)");
-  assert.equal(aberto(a), true);
+  val(a, 'relSenhaInput', 'antiga1');
+  await a.rodar('relSenhaEntrar()');
+  assert.equal(aberto(a), false, 'a senha antiga não abre mais');
+  val(a, 'relSenhaInput', 'nova2026');
+  await a.rodar('relSenhaEntrar()');
+  assert.equal(aberto(a), true, 'a nova abre, sem configurar nada');
+
   a.rodar('relBloquearAgora()');
   assert.equal(aberto(a), false);
   a.rodar("showPanel('relatorios', null)");
   assert.equal(modal(a), true, 'bloqueado: pede senha');
 
   const antes = a.fs.escritas.length;
-  val(a, 'relSenhaAtual', 'errada'); val(a, 'relSenhaNova', '9999'); val(a, 'relSenhaNova2', '9999');
-  await a.rodar('relSenhaSalvar()');
-  await a.rodar('relSenhaRemover()');
-  assert.equal(a.fs.escritas.length, antes, 'sem a senha atual não troca nem remove');
-
-  val(a, 'relSenhaAtual', '1234');
-  await a.rodar('relSenhaRemover()');
-  const w = a.fs.escritas.at(-1);
-  assert.equal(w.path, 'clientes/teste/config/painel');
-  assert.ok('senhaRelatorios' in w.data, 'removeu o campo');
+  val(a, 'relSenhaLogin', 'antiga1');
+  await a.rodar('relSenhaAlternar()');
+  assert.equal(a.fs.escritas.length, antes, 'sem a senha certa não desliga');
+  val(a, 'relSenhaLogin', 'nova2026');
+  await a.rodar('relSenhaAlternar()');
+  assert.equal(a.fs.escritas.at(-1).data.relatoriosComSenha, false, 'desligou');
 });
