@@ -1,0 +1,50 @@
+# Publicação pelo GitHub (o PC do Fred pode estar desligado). Dispara com push na branch `publicar`
+# (ou manual). O que publicar vem do PUBLICAR.json do próprio commit:
+#   { "hosting": { "arquivos": ["painel.html"], "sites": [...], "noAr": {"painel.html": "<sha256>"} },
+#     "functions": { "projeto": "pedidos-joey", "nomes": ["nfceDanfe"] },
+#     "valer": false, "mensagem": "..." }
+# valer:false = só confere (nada muda no ar). Credencial: secret GCP_SA_KEY (conta github-deploy@gestaojoey).
+name: Publicar
+on:
+  push:
+    branches: [publicar]
+  workflow_dispatch:
+concurrency:
+  group: publicar-saas
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Credencial
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          test -n "$GCP_SA_KEY" || { echo "secret GCP_SA_KEY ausente"; exit 1; }
+          printf '%s' "$GCP_SA_KEY" > "$RUNNER_TEMP/gcp.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+          test -f PUBLICAR.json || { echo "sem PUBLICAR.json neste commit"; exit 1; }
+          cat PUBLICAR.json
+      - name: Hosting (por cima do que está no ar)
+        if: ${{ hashFiles('PUBLICAR.json') != '' }}
+        run: |
+          npm i --no-save --prefix "$RUNNER_TEMP/h" google-auth-library@9 >/dev/null
+          NODE_PATH="$RUNNER_TEMP/h/node_modules" node scripts/publicar-hosting.js
+      - name: Functions
+        run: |
+          PROJ=$(jq -r '.functions.projeto // empty' PUBLICAR.json)
+          NOMES=$(jq -r '(.functions.nomes // []) | map("functions:" + .) | join(",")' PUBLICAR.json)
+          VALER=$(jq -r '.valer == true' PUBLICAR.json)
+          if [ -z "$PROJ" ] || [ -z "$NOMES" ]; then echo "Sem functions no PUBLICAR.json."; exit 0; fi
+          case "$PROJ" in pedidos-joey|gestaojoey) ;; *) echo "projeto recusado: $PROJ"; exit 1;; esac
+          npm ci --prefix functions
+          EXTRA="--dry-run"; [ "$VALER" = "true" ] && EXTRA=""
+          npx -y firebase-tools@13 deploy --only "$NOMES" --project "$PROJ" --non-interactive $EXTRA | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Apagar credencial
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gcp.json"
