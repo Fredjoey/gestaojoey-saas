@@ -869,7 +869,10 @@ body.suporte-on #botAlertBanner{top:36px}
       <div class="panel-inner">
         <div class="panel-head">
           <h2>Relat&oacute;rios</h2>
-          <button class="btn btn-ghost btn-sm" id="btnExportRelCSV" onclick="exportarRelatorioCSV()">Exportar CSV</button>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-ghost btn-sm" id="btnRelBloquear" style="display:none" onclick="relBloquearAgora()" title="Fecha os relatórios e volta a pedir a senha">🔒 Bloquear</button>
+            <button class="btn btn-ghost btn-sm" id="btnExportRelCSV" onclick="exportarRelatorioCSV()">Exportar CSV</button>
+          </div>
         </div>
         <div style="display:flex;gap:6px;margin-bottom:16px">
           <button id="relTab-metricas" class="rdtab active" onclick="setRelTab('metricas')">M&eacute;tricas</button>
@@ -1306,6 +1309,25 @@ body.suporte-on #botAlertBanner{top:36px}
             <button class="btn btn-primary" onclick="adicionarMotoboy()">+ Adicionar</button>
           </div>
           <div id="motoboysList"></div>
+        </div>
+
+        <div class="card-box" id="secaoSenhaRel">
+          <div class="section-lbl" style="margin-top:0">🔒 Senha dos relatórios</div>
+          <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Com senha, a aba <b>Relatórios</b> pede a senha antes de abrir. Depois de digitada, fica liberada enquanto estiver aberta e por mais <b>5 minutos</b> depois de sair dela, neste computador.</p>
+          <div id="relSenhaStatus" style="font-size:13px;margin-bottom:10px"></div>
+          <div style="display:grid;grid-template-columns:150px minmax(0,220px);gap:8px;align-items:center">
+            <label for="relSenhaAtual" id="relSenhaAtualLbl" style="font-size:12px;color:var(--text2)">Senha atual</label>
+            <input class="fi" id="relSenhaAtual" type="password" autocomplete="off">
+            <label for="relSenhaNova" style="font-size:12px;color:var(--text2)">Nova senha</label>
+            <input class="fi" id="relSenhaNova" type="password" autocomplete="new-password" placeholder="mín. 4 caracteres">
+            <label for="relSenhaNova2" style="font-size:12px;color:var(--text2)">Repita a nova</label>
+            <input class="fi" id="relSenhaNova2" type="password" autocomplete="new-password">
+          </div>
+          <div id="relSenhaMsg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" onclick="relSenhaSalvar()">Salvar senha</button>
+            <button class="btn btn-ghost btn-sm" id="relSenhaRemoverBtn" onclick="relSenhaRemover()">Remover senha</button>
+          </div>
         </div>
 
         <div class="card-box" id="secaoIfoodConexao">
@@ -2026,6 +2048,22 @@ body.suporte-on #botAlertBanner{top:36px}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1.5rem;">
       <button onclick="cancelarVoltar()" style="padding:9px 16px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;">Voltar</button>
       <button onclick="cancelarConfirmar()" style="padding:9px 16px;border-radius:8px;border:none;background:#e74c3c;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Confirmar cancelamento</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="relSenhaModal" style="z-index:800" onclick="if(event.target===this)relSenhaCancelar()">
+  <div class="modal-box" style="max-width:360px">
+    <div class="modal-header">
+      <div class="modal-title">🔒 Relatórios</div>
+      <button class="modal-close" onclick="relSenhaCancelar()">✕</button>
+    </div>
+    <label for="relSenhaInput" style="display:block;font-size:13px;color:var(--text2);margin-bottom:8px">Digite a senha para abrir os relatórios.</label>
+    <input class="fi" id="relSenhaInput" type="password" autocomplete="off" style="width:100%;box-sizing:border-box" onkeydown="if(event.key==='Enter')relSenhaEntrar()">
+    <div id="relSenhaErro" style="font-size:13px;color:#ef4444;margin-top:8px;min-height:18px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:.75rem;">
+      <button onclick="relSenhaCancelar()" style="padding:9px 16px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;">Voltar</button>
+      <button id="relSenhaBtn" onclick="relSenhaEntrar()" style="padding:9px 16px;border-radius:8px;border:none;background:var(--orange);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Entrar</button>
     </div>
   </div>
 </div>
@@ -2942,6 +2980,8 @@ function getDefaultCardapio() {
 }
 
 function showPanel(panel, navEl) {
+  // 🔒 Relatórios com senha (config/painel.senhaRelatorios): sem liberação, abre o pedido de senha e NÃO troca de aba.
+  if (panel === 'relatorios' && !_relPodeAbrir()) { _relPedirSenha(navEl); return; }
   const titulos={pedidos:'Meus Pedidos',salao:'🍽️ Salão',caixa:'💰 Fechamento de Caixa',cardapio:'Gestor de Cardápio',relatorios:'Relatórios',clientes:'Relatório de Clientes',fiscal:'Fiscal',config:'Configurações',robo:'🤖 Robô',whatsapp:'📱 Conexão WhatsApp'};
   ['pedidos','salao','caixa','cardapio','relatorios','clientes','fiscal','config','robo','whatsapp'].forEach(p => {
     document.getElementById('panel-'+p).style.display = p===panel ? 'flex' : 'none';
@@ -4286,6 +4326,140 @@ async function carregarAutoAceitar() {
   }
   _setAutoAceitarUI(_autoAceitar);
   console.log('[AUTO] estado carregado:', _autoAceitar ? 'ATIVO' : 'OFF');
+}
+
+// ── 🔒 Senha dos relatórios ─────────────────────────────────────────────────────────────────────────────
+// config/painel.senhaRelatorios = { hash, salt, em } (SHA-256 de salt:senha; a senha nunca é gravada).
+// É uma TRAVA DE TELA para a equipe que usa o mesmo login: quem tem o login do dono continua podendo ler os dados
+// por outros caminhos. Sem o campo, nada muda (os outros tenants não veem diferença).
+// Liberação: em memória + sessionStorage (sobrevive a um F5) — vale enquanto os relatórios estão abertos e por
+// REL_LIBERA_MS depois de sair deles. `_relSenhaCfg`: undefined = ainda não leu · null = sem senha · objeto = com senha.
+const REL_LIBERA_MS = 5 * 60 * 1000;
+let _relSenhaCfg;
+let _relLiberadoAte = 0;
+let _relNavPendente = null;
+try { _relLiberadoAte = Number(sessionStorage.getItem('relLiberadoAte')) || 0; } catch (e) {}
+
+function _relSetLiberado(ate) {
+  _relLiberadoAte = ate;
+  try { sessionStorage.setItem('relLiberadoAte', String(ate)); } catch (e) {}
+}
+function _relNaTela() {
+  const el = document.getElementById('panel-relatorios');
+  return !!el && el.style.display !== 'none';
+}
+function _relPodeAbrir() {
+  if (_relSenhaCfg === null) return true;                      // sem senha configurada
+  if (_relSenhaCfg === undefined) return false;                // ainda não sabe: pergunta (lê na hora, abaixo)
+  return Date.now() < _relLiberadoAte;
+}
+function _relSenhaOuvir() {
+  if (!slug) return;
+  db.doc(`clientes/${slug}/config/painel`).onSnapshot(snap => {
+    const sr = snap.exists ? snap.data().senhaRelatorios : null;
+    _relSenhaCfg = (sr && sr.hash && sr.salt) ? sr : null;
+    _relSenhaRenderCfg();
+  }, e => console.error('[REL-SENHA] leitura:', e));
+}
+// Enquanto os relatórios estão na tela, a liberação se renova (o "5 min" conta a partir de quando sai deles).
+setInterval(() => { if (_relSenhaCfg && _relNaTela() && Date.now() < _relLiberadoAte) _relSetLiberado(Date.now() + REL_LIBERA_MS); }, 30000);
+
+async function _relHash(salt, senha) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + senha));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function _relConfere(senha) {
+  if (!_relSenhaCfg) return false;
+  return (await _relHash(_relSenhaCfg.salt, senha)) === _relSenhaCfg.hash;
+}
+
+async function _relPedirSenha(navEl) {
+  _relNavPendente = navEl || null;
+  if (_relSenhaCfg === undefined) {                            // painel recém-aberto: lê antes de decidir
+    try {
+      const snap = await db.doc(`clientes/${slug}/config/painel`).get();
+      const sr = snap.exists ? snap.data().senhaRelatorios : null;
+      _relSenhaCfg = (sr && sr.hash && sr.salt) ? sr : null;
+    } catch (e) { console.error('[REL-SENHA] leitura:', e); }
+    if (_relSenhaCfg === null) { showPanel('relatorios', navEl); return; }
+  }
+  const inp = document.getElementById('relSenhaInput');
+  inp.value = '';
+  document.getElementById('relSenhaErro').textContent = '';
+  document.getElementById('relSenhaModal').style.display = 'flex';
+  setTimeout(() => inp.focus(), 50);
+}
+function relSenhaCancelar() {
+  document.getElementById('relSenhaModal').style.display = 'none';
+  _relNavPendente = null;
+}
+async function relSenhaEntrar() {
+  const inp = document.getElementById('relSenhaInput');
+  const erro = document.getElementById('relSenhaErro');
+  if (!inp.value) { erro.textContent = 'Digite a senha.'; return; }
+  if (!(await _relConfere(inp.value))) {
+    erro.textContent = 'Senha incorreta.';
+    inp.value = ''; inp.focus();
+    return;
+  }
+  _relSetLiberado(Date.now() + REL_LIBERA_MS);
+  const nav = _relNavPendente;
+  relSenhaCancelar();
+  showPanel('relatorios', nav);
+}
+function relBloquearAgora() {
+  _relSetLiberado(0);
+  showPanel('pedidos', document.querySelector('.nav-item'));
+}
+
+function _relSenhaRenderCfg() {
+  const tem = !!_relSenhaCfg;
+  const st = document.getElementById('relSenhaStatus');
+  if (st) st.innerHTML = tem
+    ? '<span style="color:#22c55e;font-weight:600">🔒 Ativa</span> — a aba Relatórios pede senha.'
+    : '<span style="color:var(--text3)">Sem senha</span> — a aba Relatórios abre direto.';
+  const show = (id, v) => { const el = document.getElementById(id); if (el) el.style.display = v ? '' : 'none'; };
+  show('relSenhaAtual', tem); show('relSenhaAtualLbl', tem); show('relSenhaRemoverBtn', tem);
+  show('btnRelBloquear', tem);
+}
+function _relMsg(txt, erro) {
+  const el = document.getElementById('relSenhaMsg');
+  if (el) { el.textContent = txt; el.style.color = erro ? '#ef4444' : '#22c55e'; }
+}
+function _relLimparCampos() {
+  ['relSenhaAtual', 'relSenhaNova', 'relSenhaNova2'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+}
+async function relSenhaSalvar() {
+  const atual = document.getElementById('relSenhaAtual').value;
+  const nova  = document.getElementById('relSenhaNova').value;
+  const nova2 = document.getElementById('relSenhaNova2').value;
+  if (_relSenhaCfg && !(await _relConfere(atual))) { _relMsg('A senha atual não confere.', true); return; }
+  if (nova.length < 4) { _relMsg('A nova senha precisa de pelo menos 4 caracteres.', true); return; }
+  if (nova !== nova2)  { _relMsg('As duas senhas novas não são iguais.', true); return; }
+  const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+  try {
+    const hash = await _relHash(salt, nova);
+    await db.doc(`clientes/${slug}/config/painel`).set({ senhaRelatorios: { hash, salt, em: Date.now() } }, { merge: true });
+    _relLimparCampos();
+    _relSetLiberado(0);
+    _relMsg('Senha salva. A aba Relatórios agora pede a senha.');
+  } catch (e) {
+    console.error('[REL-SENHA] salvar:', e);
+    _relMsg('Não consegui salvar a senha. Tente de novo.', true);
+  }
+}
+async function relSenhaRemover() {
+  if (!_relSenhaCfg) return;
+  const atual = document.getElementById('relSenhaAtual').value;
+  if (!(await _relConfere(atual))) { _relMsg('Digite a senha atual para remover.', true); return; }
+  try {
+    await db.doc(`clientes/${slug}/config/painel`).set({ senhaRelatorios: firebase.firestore.FieldValue.delete() }, { merge: true });
+    _relLimparCampos();
+    _relMsg('Senha removida. A aba Relatórios abre direto.');
+  } catch (e) {
+    console.error('[REL-SENHA] remover:', e);
+    _relMsg('Não consegui remover a senha. Tente de novo.', true);
+  }
 }
 
 async function toggleAutoAceitar(input) {
@@ -10627,6 +10801,7 @@ function salvarPrecoAdicional(id) {
 let _listenersIniciados = false;
 function iniciarListenersFirestore() {
   carregarAutoAceitar();
+  _relSenhaOuvir();
   _ifoodLojaOuvir();     // loja no iFood (status/pausa/horários) — só aparece com loja iFood ligada
   _ifoodCardOuvir();     // cardápio no iFood (regra de preço, envio, sincronização) — só com cardápio iFood ligado
   _ifoodConexaoOuvir();  // "Conectar meu iFood" (Configurações → iFood) — todos os tenants
