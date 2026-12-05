@@ -1,0 +1,9 @@
+{
+  "mensagem": "Teste do robô de publicação (só conferência)",
+  "valer": false,
+  "hosting": {
+    "arquivos": ["painel.html"],
+    "sites": ["pedidos-joey-painel", "pedidos-joey", "gestaojoey-painel", "sistema-joey"]
+  },
+  "functions": { "projeto": "pedidos-joey", "nomes": ["nfceDanfe"] }
+}
