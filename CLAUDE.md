@@ -19,6 +19,18 @@ branch remota; ler runs/logs pode. Como disparar: branch `deploy` = código a pu
   **clona a versão no ar** de cada site e troca só os arquivos listados (nunca sobe o site inteiro do git — o git não
   bate com o que está no ar). `noAr` trava: se o servido não for o esperado, não publica nada.
 
+## 🍅 Ketchup sachê — 🟢 NO AR desde 05/12/2026 14:20 (só a Joey), publicado pelo GitHub Actions
+
+Mesmo desenho do talher (`_talher*`, 27/11): lanche (categoria `Burger`) ou batata frita (`Acompanhamento` com
+"frita"/"batata" no nome) entrou na sacola → pergunta UMA vez "Quer ketchup sachê?" (`_ketchup*` em `novo.html` e
+`cardapio.html`; travado no `slug === 'joey'` em `_ehLanche`). Talher aberto → o ketchup espera e abre depois. Pedido
+ganha `ketchup` + `ketchupQtd` (= lanches + porções de batata) e o `obs` junta as duas respostas (`_perguntasCampos`:
+"TALHER DESCARTÁVEL: NÃO · KETCHUP SACHÊ: SIM (2)"). Comanda (`painel.html`, ao lado do talher): "KETCHUP SACHÊ: SIM (n)"/"NÃO".
+- Feito em cima dos arquivos NO AR (novo `4e6e417c`, cardapio `6244b209`, painel `a5d1061b`) — branch `deploy`, commit do
+  PUBLICAR. Versões: pedidos-joey-painel `9746947d0ca0236e`, pedidos-joey `4afc0afe84fb5e83`, gestaojoey-painel
+  `1dbba3e38a7735b6`, sistema-joey `afcfcfeaa9d47425` (antes `63201a9e…`/`39274e7c…`/`90975fe9…`/`6b078d60…`).
+- ⚠️ O git (master) está ATRÁS do que está no ar nesses 3 arquivos: a fonte da verdade hoje é a branch `deploy`.
+
 ## Projetos Firebase e deploy das functions
 
 São **dois** projetos, e o `--project` no deploy **não é opcional**:
