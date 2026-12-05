@@ -57,6 +57,22 @@ Uma ressalva enquanto durar: **as outras 7 functions ainda rodam a revisão de j
 embutida naquele bundle. Cada uma passa a usar ADC no primeiro redeploy — é aí que o
 `storage.objectAdmin` entra em jogo, na `nfceXml`/`nfceXmlZip`, que gravam e leem os XMLs.
 
+## 🔒 Senha na aba Relatórios — 🟢 NO AR desde 05/12/2026 00:05 (4 sites), LIGADA na Joey
+
+Pedido do Fred (funcionário novo no salão). `config/painel.relatoriosComSenha === true` → clicar em Relatórios pede a
+**senha do LOGIN do painel** (conferida com `reauthenticateWithCredential` — nada de senha gravado; trocou a senha do
+login, trocou aqui). Liberada enquanto a aba está aberta e por 5 min depois (sessionStorage). Botão "🔒 Bloquear" no
+topo dos Relatórios. Ligar/desligar: Configurações → "🔒 Senha nos relatórios" (exige a senha do login). Fechamento de
+Caixa e Relatório de Clientes ficam SEM senha (decisão do Fred). Testes: `test/senha-relatorios.test.js`.
+- Publicado pela API do Hosting (`_deploy-senha-relatorios/deploy.js` no PC do Fred): **clona a versão no ar** de cada
+  site e troca só o `/painel.html` — o resto do site fica byte a byte o que estava. Base = `01a28656…` (o no ar de 04/12).
+  painel novo `a5d1061b…`. Precisou dar `roles/run.viewer` + `roles/cloudfunctions.viewer` à SA `firebase-adminsdk-fbsvc`
+  de pedidos-joey e gestaojoey (os rewrites da NFC-e são conferidos ao criar versão).
+- Versões: pedidos-joey-painel `514a6d7c…`→`63201a9e6bb9820c`, pedidos-joey `b0df1d39…`→`39274e7c41cbf36f`,
+  gestaojoey-painel `7482dafe…`→`90975fe9a8678ff7`, sistema-joey `97ebde60…`→`6b078d603fe4d45e`. Rollback: Console →
+  Hosting → histórico → Reverter para a versão "antes" de cada site.
+- ⚠️ O pacote do Instagram (`feat/instagram-semana`) agora precisa TAMBÉM deste commit, senão a senha some do ar.
+
 ## Pedidos do iFood: o painel RESPONDE ao iFood (em produção desde 14/10/2026)
 
 Publicado nos 3 sites do painel em 14/10/2026 ~11:30 (commit `0a336c9`, merge da `ifood-fase2`), depois dos
