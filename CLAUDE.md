@@ -4,6 +4,21 @@
 
 O Fred trabalha em duas máquinas (desktop e notebook). ANTES de qualquer leitura ou mudança, rodar git fetch e conferir se o branch local está sincronizado com o origin. Se estiver atrás, avisar o Fred e não começar o trabalho até resolver.
 
+## 🚀 Publicação pelo GitHub Actions (desde 05/12/2026) — sem depender do PC do Fred
+
+Workflow `.github/workflows/publicar.yml` (branch `ci/publicar`). Dispara com **push na branch `deploy`**; o que
+publicar vem do `PUBLICAR.json` do próprio commit. `"valer": false` = só confere/`--dry-run` (nada muda no ar) — sempre
+rodar assim primeiro e só depois `"valer": true`, com o OK do Fred. Credencial: secret `GCP_SA_KEY` = conta
+`github-deploy@gestaojoey.iam.gserviceaccount.com` (gestaojoey e pedidos-joey: Editor, Firebase Admin, Cloud Run Admin,
+Cloud Functions Admin, Service Account User, Secret Manager Admin; sistema-joey: Firebase Hosting Admin). Testado em
+05/12/2026 01:00 (dry-run OK). O proxy da sessão do Claude NÃO deixa gravar secrets (403 em `actions/secrets`) nem apagar
+branch remota; ler runs/logs pode. Como disparar: branch `deploy` = código a publicar + o workflow + `PUBLICAR.json`,
+`git push -f origin deploy`, acompanhar em `actions/runs?branch=deploy`.
+- **Este repo**: `PUBLICAR.json` = `{ "hosting": { "arquivos": ["painel.html"], "sites": [...], "noAr": {"painel.html": "<sha256>"} },
+  "functions": { "projeto": "pedidos-joey", "nomes": ["nfceDanfe"] }, "valer": false }`. O hosting é `scripts/publicar-hosting.js`:
+  **clona a versão no ar** de cada site e troca só os arquivos listados (nunca sobe o site inteiro do git — o git não
+  bate com o que está no ar). `noAr` trava: se o servido não for o esperado, não publica nada.
+
 ## Projetos Firebase e deploy das functions
 
 São **dois** projetos, e o `--project` no deploy **não é opcional**:
