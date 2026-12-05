@@ -1,4 +1,4 @@
-# Publicação pelo GitHub (o PC do Fred pode estar desligado). Dispara com push na branch `publicar`
+# Publicação pelo GitHub (o PC do Fred pode estar desligado). Dispara com push na branch `deploy`
 # (ou manual). O que publicar vem do PUBLICAR.json do próprio commit:
 #   { "hosting": { "arquivos": ["painel.html"], "sites": [...], "noAr": {"painel.html": "<sha256>"} },
 #     "functions": { "projeto": "pedidos-joey", "nomes": ["nfceDanfe"] },
@@ -7,7 +7,7 @@
 name: Publicar
 on:
   push:
-    branches: [publicar]
+    branches: [deploy]
   workflow_dispatch:
 concurrency:
   group: publicar-saas
