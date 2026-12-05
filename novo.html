@@ -1837,15 +1837,18 @@ function _talherCampos(itens) {
 }
 
 // ── Ketchup sachê (Fred, 05/12/2026) — mesmo desenho do talher ────────────────────────────────
-// Entrou lanche (categoria "Burger") na sacola → pergunta UMA vez se quer ketchup sachê.
-// Vale para o pedido todo (quantidade = nº de lanches) e vai na comanda (pedido.obs + pedido.ketchup).
+// Entrou lanche (categoria "Burger") ou batata frita na sacola → pergunta UMA vez se quer ketchup sachê.
+// Vale para o pedido todo (quantidade = nº de lanches + porções de batata) e vai na comanda (pedido.obs + pedido.ketchup).
 // Sem lanche na sacola, a resposta é esquecida. Se a pergunta do talher estiver aberta, espera ela.
 // SÓ a Joey (o sachê é da operação dela; os outros restaurantes não veem a pergunta).
 let _ketchupResp = null;   // null = não perguntado · 'sim' · 'nao'
 function _ehLanche(id) {
   if (typeof slug !== 'undefined' && slug !== 'joey') return false;
   const p = (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).find(x => String(x.id) === String(id));
-  return !!(p && /^burger/.test(String(p.categoria || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
+  if (!p) return false;
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  // lanche (Burger) ou batata frita (Acompanhamento com "frita"/"batata" no nome) — pedido do Fred em 05/12
+  return /^burger/.test(norm(p.categoria)) || (/^acompanhamento/.test(norm(p.categoria)) && /frita|batata/.test(norm(p.nome || p.name)));
 }
 function _qtdLanches(lista) { return (lista || cart).reduce((s, i) => s + (_ehLanche(i.id) ? (i.qty || 1) : 0), 0); }
 function _ketchupVerificar() {
@@ -1864,7 +1867,7 @@ function _ketchupAbrir() {
     ov.innerHTML = '<div class="sheet" style="border-radius:20px;max-width:420px;text-align:center;animation:scaleIn .2s ease">'
       + '<div style="font-size:3rem;line-height:1;margin:.25rem 0 .75rem">🍅</div>'
       + '<div class="sheet-title" style="margin-bottom:.4rem">Quer ketchup sachê?</div>'
-      + '<p style="color:var(--text2);font-size:14px;margin:0 0 1.25rem">Mandamos junto com o seu lanche.</p>'
+      + '<p style="color:var(--text2);font-size:14px;margin:0 0 1.25rem">Mandamos junto com o seu pedido.</p>'
       + '<button class="btn-main" onclick="_ketchupResponder(\'sim\')">Sim, mandar ketchup</button>'
       + '<button class="btn-secondary" onclick="_ketchupResponder(\'nao\')">Não precisa</button></div>';
     document.body.appendChild(ov);

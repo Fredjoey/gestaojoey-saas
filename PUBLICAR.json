@@ -1,9 +1,18 @@
 {
-  "mensagem": "Ketchup sachê (pergunta no cardápio, Joey) + linha na comanda",
-  "valer": false,
+  "mensagem": "Ketchup sachê (lanche e batata, Joey) + linha na comanda",
+  "valer": true,
   "hosting": {
-    "arquivos": ["novo.html", "cardapio.html", "painel.html"],
-    "sites": ["pedidos-joey-painel", "pedidos-joey", "gestaojoey-painel", "sistema-joey"],
+    "arquivos": [
+      "novo.html",
+      "cardapio.html",
+      "painel.html"
+    ],
+    "sites": [
+      "pedidos-joey-painel",
+      "pedidos-joey",
+      "gestaojoey-painel",
+      "sistema-joey"
+    ],
     "noAr": {
       "novo.html": "4e6e417c42c677dfca0fcdb993dd13216b525033f559cb5b9897c43099293e8c",
       "cardapio.html": "6244b20980198db92af17decc600da5ba8c35206fff24e58149b0d8ff5c77ba7",
