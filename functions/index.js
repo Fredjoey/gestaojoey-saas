@@ -4,6 +4,7 @@ const admin = require('firebase-admin');
 const axios = require('axios');
 const JSZip = require('jszip');
 const { precoUnitario } = require('./preco');   // preço canônico do item (base + adicionais)
+const { criarHandlerBackupManual } = require('./backupManual');   // botão "Fazer backup agora" (só super admin)
 admin.initializeApp();
 const db = admin.firestore();
 const GESTAO_BUCKET = 'gestaojoey.firebasestorage.app';   // Storage do gestaojoey (XMLs das NFC-e)
@@ -488,26 +489,10 @@ exports.backupFirestoreDaily = onSchedule(
   }
 );
 
-// Disparo manual via HTTP — exige token via header `x-backup-token`
-// Defina o secret BACKUP_TRIGGER_TOKEN no Firebase Functions ou via gcloud
+// Disparo manual via HTTP — só com o login do painel (ID token do gestaojoey) de um SUPER ADMIN (functions/backupManual.js).
 exports.backupFirestoreManual = onRequest(
   { invoker: 'public', region: 'us-central1', cors: true, timeoutSeconds: 540 },
-  async (req, res) => {
-    const expected = process.env.BACKUP_TRIGGER_TOKEN;
-    const provided = req.headers['x-backup-token'];
-    if (!expected) {
-      return res.status(503).json({ ok: false, erro: 'BACKUP_TRIGGER_TOKEN não configurado' });
-    }
-    if (provided !== expected) {
-      return res.status(401).json({ ok: false, erro: 'token inválido' });
-    }
-    try {
-      const result = await executarBackup('manual');
-      return res.json(result);
-    } catch (err) {
-      return res.status(500).json({ ok: false, erro: err.message });
-    }
-  }
+  criarHandlerBackupManual({ verificarToken: (t) => gestaoApp.auth().verifyIdToken(t), executarBackup })
 );
 
 // ── CARRINHO ABANDONADO (N1: WhatsApp após 7min) ─────────────────────────────

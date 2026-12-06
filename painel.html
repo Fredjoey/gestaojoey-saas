@@ -7080,12 +7080,26 @@ function copiarLinkMotoboy(link) {
 }
 
 // ── BACKUP ──────────────────────────────────────────────────────────────────
+// "Fazer backup agora" vai com o login do painel (ID token, Authorization: Bearer); a function só aceita super
+// admin. Para os outros o botão some (o backup automático das 03:00 continua para todos).
 const BACKUP_URL = 'https://us-central1-pedidos-joey.cloudfunctions.net/backupFirestoreManual';
-const BACKUP_TOKEN = 'joey-backup-2026';
+
+async function _backupAjustarBotao() {
+  const btn = document.getElementById('backupBtn');
+  if (!btn) return;
+  let sup = false;
+  try {
+    const u = firebase.auth().currentUser;
+    const tr = u ? await u.getIdTokenResult() : null;
+    sup = !!(tr && tr.claims && tr.claims.superAdmin === true);
+  } catch (e) { sup = false; }
+  btn.style.display = sup ? '' : 'none';
+}
 
 async function carregarHistoricoBackup() {
   const el = document.getElementById('backupStatus');
   if (!el) return;
+  _backupAjustarBotao();
   try {
     const snap = await db.collection(`clientes/${slug}/backups`).orderBy('iniciadoEm', 'desc').limit(5).get();
     if (snap.empty) {
@@ -7118,9 +7132,12 @@ async function dispararBackup() {
   btn.textContent = '⏳ Fazendo backup...';
   el.innerHTML = '<div style="font-size:12px;color:var(--text2)">Iniciando exportação...</div>';
   try {
+    const user = firebase.auth().currentUser;
+    if (!user) throw new Error('faça login de novo.');
+    const idToken = await user.getIdToken();
     const resp = await fetch(BACKUP_URL, {
       method: 'POST',
-      headers: { 'x-backup-token': BACKUP_TOKEN, 'Content-Type': 'application/json' },
+      headers: { 'Authorization': 'Bearer ' + idToken, 'Content-Type': 'application/json' },
       body: '{}',
     });
     const data = await resp.json();
