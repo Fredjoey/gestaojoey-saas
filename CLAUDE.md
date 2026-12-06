@@ -249,6 +249,20 @@ Branch `fix/pagamento-pix-motoboy` (`95d4407`), fast-forward na master.
   mostra `#${p.id}` cru; o app do motoboy lê `total` cru (texto → "R$ NaN", não quebra); trocar a forma NÃO cancela o
   pagamento no Mercado Pago (se o cliente pagar o QR antigo, o pedido fica `pixStatus:'pago'` com a forma trocada).
 
+## Backup manual ("▶ Fazer backup agora") — só super admin, com o login do painel (06/12/2026, branch `fix/backup-login`)
+
+- Function `backupFirestoreManual` (pedidos-joey, us-central1): o handler está em `functions/backupManual.js`
+  (`criarHandlerBackupManual`). Só POST com `Authorization: Bearer <ID token>` do Auth do **gestaojoey**
+  (`gestaoApp.auth().verifyIdToken`) e claim `superAdmin === true`. Sem login/token inválido → 401; sem o claim → 403;
+  nada é gerado nesses casos. O backup cobre TODOS os tenants — por isso não basta ser dono de restaurante.
+- Painel: `dispararBackup()` manda o ID token de `firebase.auth().currentUser`; `_backupAjustarBotao()` esconde o botão de
+  quem não é super admin (o histórico continua aparecendo; o backup automático das 03:00 é o mesmo de antes).
+- Testes: `node functions/teste-backup-manual.js` (10) e, com o emulador do Auth, 14
+  (`firebase emulators:exec --config <json só com "auth"> --only auth --project demo-backup "node functions/teste-backup-manual.js"`
+  — o `firebase.json` daqui não tem a seção `emulators`); `test/backup-manual.test.js` (5, `PAINEL=<arquivo>` testa outro painel).
+- Publicação: pacote `C:\Users\PC\wt\deploy-backup-manual\publicar.ps1` (function + `painel.html` dos 4 sites, montado em
+  cima do painel NO AR). Depois de publicado, a variável antiga da function não é mais lida.
+
 ## Bairro liga/desliga (desde 15/10/2026)
 
 Configurações > Bairros ganhou um toggle por bairro. Pausar tira o bairro do cardápio e do
