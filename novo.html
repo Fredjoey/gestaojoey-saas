@@ -3123,15 +3123,27 @@ let _pecaDeNovoIds = []; // [{id, count}] ordenado por frequência
 
 function carregarPecaDeNovo() {
   if (!clienteData?.tel) return;
+  // LGPD (06/12/2026): as regras só liberam ao cliente anônimo os pedidos DELE (authUid == uid da sessão), como no
+  // "Meus pedidos". A busca antiga (where tel == … orderBy criadoEm) era NEGADA pelas regras desde 26/07/2026 — e o
+  // pedido do cardápio nem tem `tel`/`criadoEm` no topo (o telefone fica em cliente.tel) —, então o "Peça de novo"
+  // nunca aparecia. Agora: os pedidos desta sessão, os 30 mais recentes (por ts), sem os cancelados.
+  const u = firebase.auth().currentUser;
+  if (!u) {
+    const parar = firebase.auth().onAuthStateChanged(x => { if (x) { parar(); carregarPecaDeNovo(); } });
+    return;
+  }
   db.collection(`clientes/${slug}/pedidos`)
-    .where('tel', '==', clienteData.tel)
-    .orderBy('criadoEm', 'desc')
-    .limit(30)
+    .where('authUid', '==', u.uid)
+    .limit(100)
     .get()
     .then(snap => {
       const freq = {};
-      snap.docs.forEach(doc => {
-        (doc.data().itens || []).forEach(item => {
+      snap.docs.map(d => d.data())
+        .filter(p => p.status !== 'cancelado')
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        .slice(0, 30)
+        .forEach(p => {
+        (p.itens || []).forEach(item => {
           if (!item.id) return;
           freq[String(item.id)] = (freq[String(item.id)] || 0) + (item.qty || 1);
         });
