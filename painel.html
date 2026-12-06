@@ -1119,7 +1119,10 @@ body.suporte-on #botAlertBanner{top:36px}
       <div class="panel-inner">
         <div class="panel-head">
           <h2>Relat&oacute;rios</h2>
-          <button class="btn btn-ghost btn-sm" id="btnExportRelCSV" onclick="exportarRelatorioCSV()">Exportar CSV</button>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-ghost btn-sm" id="btnRelBloquear" style="display:none" onclick="relBloquearAgora()" title="Fecha os relatórios e volta a pedir a senha">🔒 Bloquear</button>
+            <button class="btn btn-ghost btn-sm" id="btnExportRelCSV" onclick="exportarRelatorioCSV()">Exportar CSV</button>
+          </div>
         </div>
         <div style="display:flex;gap:6px;margin-bottom:16px">
           <button id="relTab-metricas" class="rdtab active" onclick="setRelTab('metricas')">M&eacute;tricas</button>
@@ -1556,6 +1559,17 @@ body.suporte-on #botAlertBanner{top:36px}
             <button class="btn btn-primary" onclick="adicionarMotoboy()">+ Adicionar</button>
           </div>
           <div id="motoboysList"></div>
+        </div>
+
+        <div class="card-box" id="secaoSenhaRel">
+          <div class="section-lbl" style="margin-top:0">🔒 Senha nos relatórios</div>
+          <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Ligado, a aba <b>Relatórios</b> pede a <b>senha do login do painel</b> antes de abrir. Depois de digitada, fica liberada enquanto estiver aberta e por mais <b>5 minutos</b> depois de sair dela, neste computador.</p>
+          <div id="relSenhaStatus" style="font-size:13px;margin-bottom:10px"></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input class="fi" id="relSenhaLogin" type="password" autocomplete="current-password" placeholder="Senha do login do painel" style="max-width:240px" onkeydown="if(event.key==='Enter')relSenhaAlternar()">
+            <button class="btn btn-primary btn-sm" id="relSenhaToggleBtn" onclick="relSenhaAlternar()">Ligar a senha</button>
+          </div>
+          <div id="relSenhaMsg" style="font-size:12px;margin-top:8px;min-height:16px"></div>
         </div>
 
         <div class="card-box" id="secaoIfoodConexao">
@@ -2310,6 +2324,22 @@ body.suporte-on #botAlertBanner{top:36px}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1.5rem;">
       <button onclick="cancelarVoltar()" style="padding:9px 16px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;">Voltar</button>
       <button onclick="cancelarConfirmar()" style="padding:9px 16px;border-radius:8px;border:none;background:#e74c3c;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Confirmar cancelamento</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="relSenhaModal" style="z-index:800" onclick="if(event.target===this)relSenhaCancelar()">
+  <div class="modal-box" style="max-width:360px">
+    <div class="modal-header">
+      <div class="modal-title">🔒 Relatórios</div>
+      <button class="modal-close" onclick="relSenhaCancelar()">✕</button>
+    </div>
+    <label for="relSenhaInput" style="display:block;font-size:13px;color:var(--text2);margin-bottom:8px">Digite a senha do login do painel para abrir os relatórios.</label>
+    <input class="fi" id="relSenhaInput" type="password" autocomplete="off" style="width:100%;box-sizing:border-box" onkeydown="if(event.key==='Enter')relSenhaEntrar()">
+    <div id="relSenhaErro" style="font-size:13px;color:#ef4444;margin-top:8px;min-height:18px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:.75rem;">
+      <button onclick="relSenhaCancelar()" style="padding:9px 16px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;">Voltar</button>
+      <button id="relSenhaBtn" onclick="relSenhaEntrar()" style="padding:9px 16px;border-radius:8px;border:none;background:var(--orange);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Entrar</button>
     </div>
   </div>
 </div>
@@ -3301,6 +3331,8 @@ function getDefaultCardapio() {
 }
 
 function showPanel(panel, navEl) {
+  // 🔒 Relatórios com senha (config/painel.relatoriosComSenha = senha do LOGIN): sem liberação, abre o pedido de senha e NÃO troca de aba.
+  if (panel === 'relatorios' && !_relPodeAbrir()) { _relPedirSenha(navEl); return; }
   const titulos={pedidos:'Meus Pedidos',salao:'🍽️ Salão',caixa:'💰 Fechamento de Caixa',cardapio:'Gestor de Cardápio',relatorios:'Relatórios',clientes:'Relatório de Clientes',fiscal:'Fiscal',config:'Configurações',robo:'🤖 Robô',whatsapp:'📱 Conexão WhatsApp'};
   ['pedidos','salao','caixa','cardapio','relatorios','clientes','fiscal','config','robo','whatsapp','instagram'].forEach(p => {
     document.getElementById('panel-'+p).style.display = p===panel ? 'flex' : 'none';
@@ -4821,6 +4853,132 @@ async function carregarAutoAceitar() {
   console.log('[AUTO] estado carregado:', _autoAceitar ? 'ATIVO' : 'OFF');
 }
 
+// ── 🔒 Senha dos relatórios ─────────────────────────────────────────────────────────────────────────────
+// Opcional por loja: config/painel.relatoriosComSenha === true → a aba Relatórios pede a SENHA DO LOGIN do painel
+// (conferida no Firebase Auth com reauthenticate — nada de senha é gravado). Pedido do Fred, 04/12/2026: funcionário
+// no salão usa o painel já logado, mas não sabe a senha.
+// É uma TRAVA DE TELA: quem tem o login continua podendo ler os dados por outros caminhos.
+// Liberação: em memória + sessionStorage (sobrevive a um F5) — vale enquanto os relatórios estão abertos e por
+// REL_LIBERA_MS depois de sair deles. `_relTrava`: undefined = ainda não leu · false = sem trava · true = com trava.
+const REL_LIBERA_MS = 5 * 60 * 1000;
+let _relTrava;
+let _relLiberadoAte = 0;
+let _relNavPendente = null;
+try { _relLiberadoAte = Number(sessionStorage.getItem('relLiberadoAte')) || 0; } catch (e) {}
+
+function _relSetLiberado(ate) {
+  _relLiberadoAte = ate;
+  try { sessionStorage.setItem('relLiberadoAte', String(ate)); } catch (e) {}
+}
+function _relNaTela() {
+  const el = document.getElementById('panel-relatorios');
+  return !!el && el.style.display !== 'none';
+}
+function _relPodeAbrir() {
+  if (_relTrava === false) return true;                        // trava desligada
+  if (_relTrava === undefined) return false;                   // ainda não sabe: pergunta (lê na hora, abaixo)
+  return Date.now() < _relLiberadoAte;
+}
+function _relSenhaOuvir() {
+  if (!slug) return;
+  db.doc(`clientes/${slug}/config/painel`).onSnapshot(snap => {
+    _relTrava = snap.exists && snap.data().relatoriosComSenha === true;
+    _relSenhaRenderCfg();
+  }, e => console.error('[REL-SENHA] leitura:', e));
+}
+// Enquanto os relatórios estão na tela, a liberação se renova (o "5 min" conta a partir de quando sai deles).
+setInterval(() => { if (_relTrava && _relNaTela() && Date.now() < _relLiberadoAte) _relSetLiberado(Date.now() + REL_LIBERA_MS); }, 30000);
+
+// Confere a senha do LOGIN atual. { ok } ou { ok:false, msg }.
+async function _relConfere(senha) {
+  const u = firebase.auth().currentUser;
+  if (!u || !u.email) return { ok: false, msg: 'Entre no painel de novo e tente outra vez.' };
+  try {
+    await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, senha));
+    return { ok: true };
+  } catch (e) {
+    const c = (e && e.code) || '';
+    if (c === 'auth/too-many-requests') return { ok: false, msg: 'Muitas tentativas erradas. Espere alguns minutos.' };
+    if (c === 'auth/network-request-failed') return { ok: false, msg: 'Sem internet para conferir a senha.' };
+    return { ok: false, msg: 'Senha incorreta.' };
+  }
+}
+
+async function _relPedirSenha(navEl) {
+  _relNavPendente = navEl || null;
+  if (_relTrava === undefined) {                               // painel recém-aberto: lê antes de decidir
+    try {
+      const snap = await db.doc(`clientes/${slug}/config/painel`).get();
+      _relTrava = snap.exists && snap.data().relatoriosComSenha === true;
+    } catch (e) { console.error('[REL-SENHA] leitura:', e); }
+    if (_relTrava === false) { showPanel('relatorios', navEl); return; }
+  }
+  const inp = document.getElementById('relSenhaInput');
+  inp.value = '';
+  document.getElementById('relSenhaErro').textContent = '';
+  document.getElementById('relSenhaModal').style.display = 'flex';
+  setTimeout(() => inp.focus(), 50);
+}
+function relSenhaCancelar() {
+  document.getElementById('relSenhaModal').style.display = 'none';
+  _relNavPendente = null;
+}
+let _relConferindo = false;
+async function relSenhaEntrar() {
+  if (_relConferindo) return;
+  const inp = document.getElementById('relSenhaInput');
+  const erro = document.getElementById('relSenhaErro');
+  if (!inp.value) { erro.textContent = 'Digite a senha.'; return; }
+  _relConferindo = true; erro.textContent = 'Conferindo…';
+  const r = await _relConfere(inp.value);
+  _relConferindo = false;
+  if (!r.ok) { erro.textContent = r.msg; inp.value = ''; inp.focus(); return; }
+  _relSetLiberado(Date.now() + REL_LIBERA_MS);
+  const nav = _relNavPendente;
+  relSenhaCancelar();
+  showPanel('relatorios', nav);
+}
+function relBloquearAgora() {
+  _relSetLiberado(0);
+  showPanel('pedidos', document.querySelector('.nav-item'));
+}
+
+function _relSenhaRenderCfg() {
+  const st = document.getElementById('relSenhaStatus');
+  if (st) st.innerHTML = _relTrava
+    ? '<span style="color:#22c55e;font-weight:600">🔒 Ativa</span> — a aba Relatórios pede a senha do login.'
+    : '<span style="color:var(--text3)">Desligada</span> — a aba Relatórios abre direto.';
+  const b = document.getElementById('relSenhaToggleBtn');
+  if (b) b.textContent = _relTrava ? 'Desligar a senha' : 'Ligar a senha';
+  const bl = document.getElementById('btnRelBloquear');
+  if (bl) bl.style.display = _relTrava ? '' : 'none';
+}
+function _relMsg(txt, erro) {
+  const el = document.getElementById('relSenhaMsg');
+  if (el) { el.textContent = txt; el.style.color = erro ? '#ef4444' : '#22c55e'; }
+}
+// Ligar E desligar pedem a senha do login (o funcionário não liga/desliga sem saber a senha).
+async function relSenhaAlternar() {
+  const campo = document.getElementById('relSenhaLogin');
+  const senha = campo.value;
+  if (!senha) { _relMsg('Digite a senha do login do painel.', true); return; }
+  _relMsg('Conferindo…');
+  const r = await _relConfere(senha);
+  campo.value = '';
+  if (!r.ok) { _relMsg(r.msg, true); return; }
+  const ligar = !_relTrava;
+  try {
+    await db.doc(`clientes/${slug}/config/painel`).set({ relatoriosComSenha: ligar }, { merge: true });
+    _relTrava = ligar;
+    _relSetLiberado(0);
+    _relSenhaRenderCfg();
+    _relMsg(ligar ? 'Pronto: a aba Relatórios agora pede a senha do login.' : 'Pronto: a aba Relatórios abre direto.');
+  } catch (e) {
+    console.error('[REL-SENHA] salvar:', e);
+    _relMsg('Não consegui salvar. Tente de novo.', true);
+  }
+}
+
 async function toggleAutoAceitar(input) {
   _autoAceitar = input.checked;
   _setAutoAceitarUI(_autoAceitar);
@@ -5695,8 +5853,15 @@ async function validarCodigo99(id) {
   _ifoodEmAndamento.add(id);
   renderKanban();
   try {
-    await _99Chamar(p, 'codigo-entrega', { corpo: { codigo } });
+    const r = await _99Chamar(p, 'codigo-entrega', { corpo: { codigo } });
     delete _ifoodCod.valor[id];
+    // Aceito = a 99 já concluiu (Completed) e o serviço gravou finalizado + entregueEm. Quem validou foi a equipe, aqui:
+    // o card sai do quadro como no "✓ Finalizar pedido" (_arquivarPedido) — antes ficava em "Entregues hoje" pedindo o
+    // Finalizar. SEM chamar 'entregue' (delivered): a 99 já concluiu. O orderFinish que chega depois só registra (o
+    // status não volta e o serviço não mexe em 'arquivado'). Validado pelo app do motoboy: segue como entrega do motoboy
+    // (verde em "Entregues hoje" até o Finalizar, que também não chama a 99 — o status já é 'finalizado').
+    const atual = pedidos.find(x => x.id === id) || p;
+    if (r.concluido !== false && atual.status !== 'cancelado') _arquivarPedido(id);
     notify(`✅ 99Food confirmou a entrega do pedido ${id} — concluído`);
   } catch (e) {
     _ifoodCod.erro[id] = e.message;
@@ -6288,7 +6453,7 @@ body{font-family:'Arial Narrow',Arial,sans-serif;font-size:13px;width:80mm;paddi
 .pag-label{font-size:14px;font-weight:700;margin-bottom:2px}
 .centro-bold{font-size:14px;text-align:center;margin-top:2px}
 .rodape{text-align:center;font-size:12px;margin-top:4px}
-/* Talher descartável (pedido com Refeição, pergunta do cardápio) — linha própria, forte, sem cor */
+/* Talher descartável e ketchup sachê (perguntas do cardápio) — linha própria, forte, sem cor */
 .talher{font-size:15px;font-weight:900;text-align:center;margin:3px 0}
 </style></head><body>
 
@@ -6312,6 +6477,8 @@ ${itensHtml}
 <div class="line">${dash}</div>
 ${p.talher === true ? `<div class="talher">TALHER DESCARTÁVEL: SIM${p.talherQtd > 1 ? ' (' + _esc(p.talherQtd) + ')' : ''}</div><div class="line">${dash}</div>` : ''}
 ${p.talher === false ? `<div class="talher">TALHER DESCARTÁVEL: NÃO</div><div class="line">${dash}</div>` : ''}
+${p.ketchup === true ? `<div class="talher">KETCHUP SACHÊ: SIM${p.ketchupQtd > 1 ? ' (' + _esc(p.ketchupQtd) + ')' : ''}</div><div class="line">${dash}</div>` : ''}
+${p.ketchup === false ? `<div class="talher">KETCHUP SACHÊ: NÃO</div><div class="line">${dash}</div>` : ''}
 
 <div class="cli">Nome: ${_esc(p.cliente?.nome || '-')}</div>
 <div class="cli">Tel: ${_esc(p.cliente?.tel || '-')}</div>
@@ -8692,12 +8859,26 @@ function copiarLinkMotoboy(link) {
 }
 
 // ── BACKUP ──────────────────────────────────────────────────────────────────
+// "Fazer backup agora" vai com o login do painel (ID token, Authorization: Bearer); a function só aceita super
+// admin. Para os outros o botão some (o backup automático das 03:00 continua para todos).
 const BACKUP_URL = 'https://us-central1-pedidos-joey.cloudfunctions.net/backupFirestoreManual';
-const BACKUP_TOKEN = 'joey-backup-2026';
+
+async function _backupAjustarBotao() {
+  const btn = document.getElementById('backupBtn');
+  if (!btn) return;
+  let sup = false;
+  try {
+    const u = firebase.auth().currentUser;
+    const tr = u ? await u.getIdTokenResult() : null;
+    sup = !!(tr && tr.claims && tr.claims.superAdmin === true);
+  } catch (e) { sup = false; }
+  btn.style.display = sup ? '' : 'none';
+}
 
 async function carregarHistoricoBackup() {
   const el = document.getElementById('backupStatus');
   if (!el) return;
+  _backupAjustarBotao();
   try {
     const snap = await db.collection(`clientes/${slug}/backups`).orderBy('iniciadoEm', 'desc').limit(5).get();
     if (snap.empty) {
@@ -8730,9 +8911,12 @@ async function dispararBackup() {
   btn.textContent = '⏳ Fazendo backup...';
   el.innerHTML = '<div style="font-size:12px;color:var(--text2)">Iniciando exportação...</div>';
   try {
+    const user = firebase.auth().currentUser;
+    if (!user) throw new Error('faça login de novo.');
+    const idToken = await user.getIdToken();
     const resp = await fetch(BACKUP_URL, {
       method: 'POST',
-      headers: { 'x-backup-token': BACKUP_TOKEN, 'Content-Type': 'application/json' },
+      headers: { 'Authorization': 'Bearer ' + idToken, 'Content-Type': 'application/json' },
       body: '{}',
     });
     const data = await resp.json();
@@ -13259,6 +13443,7 @@ function salvarPrecoAdicional(id) {
 let _listenersIniciados = false;
 function iniciarListenersFirestore() {
   carregarAutoAceitar();
+  _relSenhaOuvir();
   _ifoodLojaOuvir();     // loja no iFood (status/pausa/horários) — só aparece com loja iFood ligada
   _ifoodCardOuvir();     // cardápio no iFood (regra de preço, envio, sincronização) — só com cardápio iFood ligado
   _ifoodConexaoOuvir();  // "Conectar meu iFood" (Configurações → iFood) — todos os tenants
