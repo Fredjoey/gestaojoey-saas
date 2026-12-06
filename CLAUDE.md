@@ -82,6 +82,16 @@ só no `feat/99food`) **não** estão no ar.
   `47d855c252174b80`, sistema-joey `e8ef9f3a079cfd38`. Depois: `b0df1d39e20281a3`, `514a6d7cdacbca54`, `7482dafe01a8cedc`,
   `97ebde60a9d7c995`. **O pacote do Instagram acima agora PARA na trava** (espera `47ec59e1…`): refazer em cima do
   `feat/instagram-semana` + `git cherry-pick f478f65` (simulado: sem conflito), senão a correção some do ar.
+- ⚠️ **05/12/2026: o painel no ar mudou MAIS DUAS VEZES** (conferido em 06/12 ~03:05): 00:05 "senha nos Relatórios"
+  (`feat/senha-relatorios`, painel `a5d1061b…`) e 14:20 o ketchup sachê pelo **GitHub Actions** (branch `deploy`, painel
+  `34be7ec9…`, também `novo.html`/`cardapio.html`; ver o CLAUDE.md da branch `ci/publicar`). No ar hoje = `01a28656…`
+  (com o `f478f65`) + senha nos Relatórios + ketchup. Versões: pedidos-joey `4afc0afe84fb5e83`, pedidos-joey-painel
+  `9746947d0ca0236e`, gestaojoey-painel `1dbba3e38a7735b6`, sistema-joey `afcfcfeaa9d47425`. **Pacote de painel parte do
+  que está NO AR** (hoje = `origin/deploy:painel.html`), nunca do git. O pacote do Instagram tem que ser refeito em cima
+  disso (e do `deploy-backup-manual`, se já tiver saído).
+- **Backup manual com login** (fila de 06/12, tarefa 06a): branch `fix/backup-login` (`0ed14b8`, seção própria no
+  CLAUDE.md de lá) + pacote `C:\Users\PC\wt\deploy-backup-manual` = function `backupFirestoreManual` + painel no ar
+  `34be7ec9…` com o botão novo (`78a524c6…`). Só depois do `deploy-regras-firestore` (a trava confere).
 - Versão no ar de um site (só leitura): `firebase hosting:channel:list --site <site> --project <projeto> --json` →
   `release.version.name` do canal `live`. Hora local: `Get-Date` do PowerShell (o `TZ=` do Git Bash dá UTC aqui).
 
