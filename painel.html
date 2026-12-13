@@ -8587,6 +8587,9 @@ function salvarConfig() {
     // Preserva a playlist de música (salva pelo botão dedicado). undefined = nunca configurada
     // (slug não liberado/intocado) → mantém ausente p/ o cardápio usar a fixa.
     ...(config.playlistMusica !== undefined ? { playlistMusica: config.playlistMusica } : {}),
+    // "Tocar aleatório" da música do cardápio (gravado pelo ADMIN, Aditivos do cliente). Sem isto o set total
+    // apagava o campo a cada "Salvar" (ou Aberto/Fechado) e o cardápio voltava a começar sempre na 1ª música (13/12/2026).
+    ...(config.playlistShuffle !== undefined ? { playlistShuffle: config.playlistShuffle } : {}),
     // Preserva a posição do estabelecimento + cidade/estado (salvos pelo botão "Salvar posição") —
     // senão o .set(config) total apagaria. Base da Gestão de Entrega (geocodificação).
     ...(config.estabelecimentoLat !== undefined ? {
