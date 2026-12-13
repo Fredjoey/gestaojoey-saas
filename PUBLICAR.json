@@ -1,6 +1,6 @@
 {
   "mensagem": "Painel: salvarConfig preserva o 'Tocar aleatório' da música (playlistShuffle)",
-  "valer": false,
+  "valer": true,
   "hosting": {
     "arquivos": [
       "painel.html"
