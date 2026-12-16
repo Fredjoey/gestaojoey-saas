@@ -1,9 +1,9 @@
 {
-  "mensagem": "Sistema Joey: nota lida por foto casa o fornecedor com um que já existe (fim dos fornecedores duplicados)",
-  "valer": true,
+  "mensagem": "Sistema Joey: 📷 ver a foto da nota de compra lida pela IA",
+  "valer": false,
   "hosting": {
     "arquivos": ["gestao-joey.html"],
     "sites": ["sistema-joey", "pedidos-joey", "gestaojoey-painel", "pedidos-joey-painel"],
-    "noAr": { "gestao-joey.html": "687a6ee977838e117bc0ad643e65d0ab33bac7103265b0e6907a3cf9cf0179c9" }
+    "noAr": { "gestao-joey.html": "8323d88a9abd001d059cfff7960790a27cd4e3c50cc0a4e829b3569a2d1f1997" }
   }
 }
