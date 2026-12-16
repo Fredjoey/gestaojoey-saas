@@ -1,6 +1,6 @@
 {
   "mensagem": "Sistema Joey: nota lida por foto casa o fornecedor com um que já existe (fim dos fornecedores duplicados)",
-  "valer": false,
+  "valer": true,
   "hosting": {
     "arquivos": ["gestao-joey.html"],
     "sites": ["sistema-joey", "pedidos-joey", "gestaojoey-painel", "pedidos-joey-painel"],
