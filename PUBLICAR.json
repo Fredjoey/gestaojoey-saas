@@ -1,18 +1,9 @@
 {
-  "mensagem": "Painel: salvarConfig preserva o 'Tocar aleatório' da música (playlistShuffle)",
-  "valer": true,
+  "mensagem": "Sistema Joey: nota lida por foto casa o fornecedor com um que já existe (fim dos fornecedores duplicados)",
+  "valer": false,
   "hosting": {
-    "arquivos": [
-      "painel.html"
-    ],
-    "sites": [
-      "pedidos-joey-painel",
-      "pedidos-joey",
-      "gestaojoey-painel",
-      "sistema-joey"
-    ],
-    "noAr": {
-      "painel.html": "78a524c6eaba1470525577013533224d8fe13a832f8b2805e101e5200e40eda2"
-    }
+    "arquivos": ["gestao-joey.html"],
+    "sites": ["sistema-joey", "pedidos-joey", "gestaojoey-painel", "pedidos-joey-painel"],
+    "noAr": { "gestao-joey.html": "687a6ee977838e117bc0ad643e65d0ab33bac7103265b0e6907a3cf9cf0179c9" }
   }
 }

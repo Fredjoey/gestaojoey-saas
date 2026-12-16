@@ -7664,9 +7664,75 @@
         // Preenche o formulário com o que a function devolveu. Reusa
         // adicionarLinhaItem() de propósito: a linha precisa ter EXATAMENTE a
         // mesma estrutura que o salvarNota() lê.
+        // ── Fornecedor: a nota lida por foto traz a razão social do jeito que está no papel
+        //    ("GOMES & CABRAL - Verduras e Legumes", "Supermercado Vemesa (CNPJ …)") e cada
+        //    jeito virava um fornecedor diferente. Aqui o nome lido é casado com um que JÁ
+        //    existe nas notas lançadas e, se casar, entra o nome de sempre (com aviso).
+        const _FORN_GENERICO = new Set(['supermercado','supermercados','mercado','mercados','padaria','panificadora','frios','loja','lojas','casas','store','super','hortifruti','horti','fruti']);
+        function _fornNorm(s) {
+            return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+                .replace(/\(.*?\)/g, ' ').replace(/cnpj[\s:]*[\d.\/-]+/g, ' ')
+                .split(/\s+-\s+/)[0]
+                .replace(/&/g, ' ').replace(/[^a-z0-9 ]/g, ' ')
+                .replace(/\b(ltda|eireli|me|epp|sa|s|comercio|com|de|da|do|dos|das|e|alimentos|distribuidora|verduras|legumes|mercearia|mercantil|food|service)\b/g, ' ')
+                .replace(/\s+/g, ' ').trim();
+        }
+        function _fornChave(s) {
+            const t = _fornNorm(s).split(' ').filter(Boolean);
+            const k = t.filter(x => !_FORN_GENERICO.has(x));
+            return (k.length ? k : t)[0] || '';
+        }
+        function _fornLev(a, b) {
+            const m = a.length, n = b.length; if (!m || !n) return Math.max(m, n);
+            let p = Array.from({ length: n + 1 }, (_, j) => j);
+            for (let i = 1; i <= m; i++) {
+                const c = [i];
+                for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+                p = c;
+            }
+            return p[n];
+        }
+        function _fornecedorCanonico(lido) {
+            const nl = _fornNorm(lido); if (!nl) return null;
+            const conta = {};
+            (typeof notasLancadas !== 'undefined' ? notasLancadas : []).forEach(n => { if (n && n.fornecedor) conta[n.fornecedor] = (conta[n.fornecedor] || 0) + 1; });
+            const existentes = Object.keys(conta);
+            const iguais = existentes.filter(f => _fornNorm(f) === nl);
+            const porChave = () => {
+                const kl = _fornChave(lido); if (!kl) return [];
+                return existentes.filter(f => {
+                    const kf = _fornChave(f); if (!kf) return false;
+                    if (kf === kl) return true;
+                    const menor = Math.min(kf.length, kl.length);
+                    return menor >= 5 && _fornLev(kf, kl) <= (menor >= 6 ? 2 : 1);
+                });
+            };
+            const cand = iguais.length ? iguais : porChave();
+            if (!cand.length) return null;
+            cand.sort((a, b) => conta[b] - conta[a]);
+            return cand[0];
+        }
+        window._fornecedorCanonico = _fornecedorCanonico;
+
         function preencherNotaDaIA(nota) {
             const set = (id, v) => { const e = document.getElementById(id); if (e && v) e.value = v; return e; };
-            set('notaFornecedor', nota.fornecedor);
+            const _fornLido = String(nota.fornecedor || '').trim();
+            const _fornCan = _fornLido ? _fornecedorCanonico(_fornLido) : null;
+            set('notaFornecedor', _fornCan || _fornLido);
+            {
+                const inp = document.getElementById('notaFornecedor');
+                let av = document.getElementById('notaFornAviso');
+                if (inp && !av) { av = document.createElement('div'); av.id = 'notaFornAviso'; av.style.cssText = 'font-size:11.5px;color:#9aa;margin-top:4px;line-height:1.4;'; inp.insertAdjacentElement('afterend', av); }
+                if (av) {
+                    av.textContent = '';
+                    if (_fornCan && _fornCan !== _fornLido) {
+                        av.append('✓ Reconhecido como fornecedor que você já tem. Na nota estava: “' + _fornLido + '” ');
+                        const b = document.createElement('a'); b.href = '#'; b.textContent = 'usar o nome da nota'; b.style.color = '#E87722';
+                        b.onclick = (e) => { e.preventDefault(); inp.value = _fornLido; av.textContent = ''; };
+                        av.append(b);
+                    }
+                }
+            }
             set('notaData', nota.data);
             set('notaNumero', nota.numero);
             set('notaVencimento', nota.vencimento);
