@@ -1,6 +1,6 @@
 {
   "mensagem": "Sistema Joey: 📷 ver a foto da nota de compra lida pela IA",
-  "valer": false,
+  "valer": true,
   "hosting": {
     "arquivos": ["gestao-joey.html"],
     "sites": ["sistema-joey", "pedidos-joey", "gestaojoey-painel", "pedidos-joey-painel"],
