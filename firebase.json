@@ -273,7 +273,8 @@
         { "source": "/painel.html", "headers": [{"key":"Cache-Control","value":"no-cache, no-store, must-revalidate"}] },
         { "source": "/cardapio.html", "headers": [{"key":"Cache-Control","value":"no-cache, no-store, must-revalidate"}] },
         { "source": "/gestao-joey.html", "headers": [{"key":"Cache-Control","value":"no-cache, no-store, must-revalidate"}] },
-        { "source": "/**", "headers": [{"key":"Cache-Control","value":"no-cache, no-store, must-revalidate"}] }
+        { "source": "/**", "headers": [{"key":"Cache-Control","value":"no-cache, no-store, must-revalidate"}] },
+        { "source": "/", "headers": [{"key":"Cache-Control","value":"public, max-age=0, s-maxage=60, stale-while-revalidate=86400, stale-if-error=86400"}] }
       ],
       "rewrites": [
         { "source": "/pedidos",          "destination": "/painel.html" },
@@ -284,6 +285,7 @@
         { "source": "/entregador/**",    "destination": "/entregador.html" },
         { "source": "/l",                "function": "ogCardapio", "region": "southamerica-east1" },
         { "source": "/l/**",             "function": "ogCardapio", "region": "southamerica-east1" },
+        { "source": "/",                 "function": "vitrine", "region": "southamerica-east1" },
         { "source": "**",                "destination": "/cardapio.html" }
       ]
     }

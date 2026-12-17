@@ -2,7 +2,40 @@
 <html lang="pt-BR">
 <head>
 <style>html{background:#0f0f0f} html.splash-on{background:#F5F5F5}</style>
-<script>if(!sessionStorage.getItem('splashShown')){sessionStorage.setItem('splashShown','1');document.documentElement.classList.add('splash-on');}</script>
+<script>
+/* ES5 de propósito e separado do script principal: tem de rodar até em celular antigo ou com a rede travando.
+   Loja de cliente (subdomínio) nunca mostra nada da Joey; window.__LOJA (nome, splash) vem da function vitrine. */
+(function(){
+  var d = document.documentElement, h = location.hostname;
+  function memoria(n){
+    try { window[n].setItem('__t','1'); window[n].removeItem('__t'); }
+    catch(e){
+      var m = {};
+      try { Object.defineProperty(window, n, { configurable:true, value:{
+        getItem:function(k){ return m.hasOwnProperty(k) ? m[k] : null; },
+        setItem:function(k,v){ m[k] = String(v); }, removeItem:function(k){ delete m[k]; } } }); } catch(_){}
+    }
+  }
+  memoria('sessionStorage'); memoria('localStorage');
+  var joey = /^(pedidos\.|www\.)?hamburgueriajoey\.com\.br$/.test(h) || /^(pedidos-joey|pedidos-joey-painel)\.web\.app$/.test(h) || h === 'localhost' || h === '127.0.0.1' || h.split('.')[0] === 'joey';
+  var L = window.__LOJA || {};
+  window.__LOJA_JOEY = joey;
+  if (!joey) { d.className += ' loja-cliente'; if (!L.nome) document.title = 'Cardápio online'; }
+  var temSplash = joey || !!L.splash;
+  if (temSplash && !sessionStorage.getItem('splashShown')) { sessionStorage.setItem('splashShown','1'); d.className += ' splash-on'; }
+  setTimeout(function(){ d.className = d.className.replace(/\s*splash-on/g, ''); }, 7000);
+  // O cardápio não apareceu: diz o que fazer em vez de deixar a tela vazia.
+  window.__cardapioFalhou = function(){
+    var m = document.getElementById('mainContent');
+    if (window.__cardapioOk) return;
+    if (!m) { setTimeout(window.__cardapioFalhou, 1500); return; }
+    m.innerHTML = '<div class="carregando"><b>O cardápio está demorando para abrir.</b><br>Confira a internet do celular e toque no botão.'
+      + '<br><button onclick="location.reload()">Tentar de novo</button>'
+      + '<br><small>Não abriu? Toque nos três pontinhos ⋮ e escolha “Abrir no Chrome” (ou no Safari).</small></div>';
+  };
+  setTimeout(window.__cardapioFalhou, 15000);
+})();
+</script>
 <meta charset="UTF-8">
 <style>#splash{display:none;position:fixed;inset:0;z-index:99999;background:#F5F5F5;overflow:hidden}.splash-on #splash{display:block}</style>
 <meta name="facebook-domain-verification" content="o9pd15rgn40a8rvv117so7mz0flib7" />
@@ -13,13 +46,15 @@
 <meta property="og:image" content="https://pedidos-joey.web.app/joey_dog_refined.png">
 <meta property="og:url" content="https://hamburgueriajoey.com.br">
 <meta property="og:type" content="website">
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.youtube.com/iframe_api"></script>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<!-- Fontes sem segurar a tela (media=print → all); Firebase carrega logo antes do script principal; YouTube só se a loja tem música. -->
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.cdnfonts.com/css/abstante" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-@import url('https://fonts.cdnfonts.com/css/abstante');
+.carregando{padding:3rem 1.5rem;text-align:center;font-size:15px;line-height:1.6;color:#bbb}
+.carregando button{margin:14px 0 10px;padding:12px 22px;border:0;border-radius:12px;background:#ff6b35;color:#fff;font-size:16px;font-weight:700}
+.carregando small{color:#999;font-size:13px}
+.loja-cliente .hero{background-image:linear-gradient(135deg,#2a2a2a,#141414)}
 *{box-sizing:border-box;margin:0;padding:0}
 input,textarea,select{font-size:16px}
 :root{
@@ -778,11 +813,11 @@ body{
 <!-- HERO -->
 <div class="hero">
   <button class="hero-info-btn" onclick="openInfoLoja()" aria-label="Perfil da loja">ℹ️</button>
-  <div class="hero-logo" id="heroLogo">Joey</div>
+  <div class="hero-logo" id="heroLogo"></div>
+  <script>document.getElementById('heroLogo').textContent = window.__LOJA_JOEY ? 'Joey' : ((window.__LOJA || {}).nome || '');</script>
   <div class="hero-info" id="heroInfo"></div>
   <div class="hero-badge" id="heroBadge">
-    <div class="dot-pulse"></div>
-    Aberto agora · Delivery, Retirada e No local
+    Carregando…
   </div>
   <button class="hist-btn" onclick="openMeusPedidos()">📋 Meus pedidos</button>
 </div>
@@ -790,8 +825,8 @@ body{
 
 <!-- BANNER FECHADO (oculto por padrão) -->
 <div id="bannerFechado" style="display:none;background:linear-gradient(90deg,#1a0800,#200a00);border-bottom:2px solid rgba(255,107,53,.4);padding:12px 1.5rem;text-align:center;align-items:center;justify-content:center;gap:8px">
-  <span style="font-size:18px">🔒</span>
-  <span style="font-size:13px;font-weight:700;color:#ff6b35" id="bannerHorario">Loja fechada</span>
+  <span style="font-size:18px">👀</span>
+  <span style="font-size:13px;font-weight:700;color:#ff6b35" id="bannerHorario"></span>
 </div>
 
 <!-- PEÇA DE NOVO -->
@@ -801,7 +836,7 @@ body{
 <nav class="cat-nav" id="catNav"></nav>
 
 <!-- CONTEÚDO PRINCIPAL -->
-<main id="mainContent"></main>
+<main id="mainContent"><div class="carregando">Carregando o cardápio…</div></main>
 
 <!-- BOTÃO CARRINHO FLUTUANTE -->
 <button class="cart-btn" id="cartBtn" onclick="openCart()">
@@ -841,6 +876,9 @@ body{
   </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 // =================== FIREBASE ===================
 const firebaseConfig = {
@@ -863,12 +901,15 @@ const slug = (
   hostname === 'localhost' ||
   hostname === '127.0.0.1'
 ) ? 'joey' : hostname.split('.')[0];
-firebase.auth().onAuthStateChanged(user => {
-  if (user) {
-    carregarDadosPainel();
-  }
-});
-firebase.auth().signInAnonymously().catch(e => console.error('Auth anônimo falhou:', e));
+let _dadosIniciados = false;
+function _iniciarDados() {
+  if (_dadosIniciados) return;
+  _dadosIniciados = true;
+  carregarDadosPainel();
+}
+firebase.auth().onAuthStateChanged(user => { if (user) _iniciarDados(); });
+firebase.auth().signInAnonymously().catch(e => { console.error('Auth anônimo falhou:', e); _iniciarDados(); });
+setTimeout(_iniciarDados, 4000);   // login travado na rede do cliente: o cardápio abre assim mesmo
 // URL da Cloud Function que resolve o token (endereço + carrinho da IA). Declarada AQUI,
 // ANTES da chamada abaixo: _resolverTokenEndereco roda na top-level e usa _CF_RESOLVE_TOKEN
 // na parte SÍNCRONA (arg do fetch, antes do await), então o const TEM que já estar
@@ -945,7 +986,8 @@ function carregarDadosPainel() {
   db.doc(`clientes/${slug}/config/loja`).onSnapshot(snap => {
     const cfg = snap.exists ? snap.data() : {};
     configurarSplash(cfg);
-    CONFIG.nome     = cfg.nome     || 'Joey Pizza';
+    CONFIG.nome     = cfg.nome     || (window.__LOJA_JOEY ? 'Joey Pizza' : 'Cardápio');
+    if (!window.__LOJA_JOEY) document.title = CONFIG.nome;
     CONFIG.wpp      = cfg.wpp      || '';
     CONFIG.taxa     = cfg.taxa     != null ? Number(cfg.taxa) : 5;
     CONFIG.end      = cfg.end      || '';
@@ -971,7 +1013,7 @@ function carregarDadosPainel() {
     const hero = document.querySelector('.hero');
     if (hero) hero.style.backgroundImage = cfg.bannerUrl
       ? `url('${cfg.bannerUrl}')`
-      : "url('/joey_header.jpg')";
+      : (window.__LOJA_JOEY ? "url('/joey_header.jpg')" : '');   // o mural é da Joey: loja sem capa fica no fundo liso
     atualizarStatusLoja();
   });
 
@@ -1023,9 +1065,13 @@ function carregarDadosPainel() {
   db.collection(`clientes/${slug}/recipes`).onSnapshot(snap => {
     _recipesRaw = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     _receitasOk = _recipesRaw.length > 0;
+    _receitasChegaram = true;
     buildCatalogo();
   }, () => {
     _receitasOk = false;
+    // Os produtos de exemplo são da Joey: loja de cliente mostra o aviso, nunca item e preço que não existem.
+    if (!window.__LOJA_JOEY) { window.__cardapioFalhou(); return; }
+    _receitasChegaram = _statusChegou = true;
     CARDAPIO.length = 0;
     CARDAPIO_PADRAO.forEach(p => CARDAPIO.push(p));
     CATEGORIAS.length = 0;
@@ -1045,6 +1091,7 @@ function carregarDadosPainel() {
   db.collection(`clientes/${slug}/catalogoStatus`).onSnapshot(snap => {
     _catalogoStatusMap = {};
     snap.docs.forEach(d => { _catalogoStatusMap[d.id] = d.data(); });
+    _statusChegou = true;
     buildCatalogo();
   });
 
@@ -1158,10 +1205,11 @@ function _previsaoParaGravar(tipo, agoraMs) {
 }
 
 const CARDAPIO   = [];
+let _receitasChegaram = false, _statusChegou = false;   // enquanto faltar um, a tela fica em "Carregando o cardápio…"
 let _receitasOk = false;   // receitas reais carregadas (só aí a sacola é conferida contra o cardápio)
 let _enviandoPedido = false;   // finalizarPedido em andamento: a sacola não é mexida até gravar
 const CATEGORIAS = [];
-const CONFIG     = { nome:'Joey Pizza', wpp:'', taxa:5, pedidoMinimo:0, horario:'', end:'', bairros:[], horarios:{}, aberto:true, modos:null, tempo_delivery:'40-60 min', tempo_retirada:'20-30 min', tempo_local:'15-20 min', destaque:null };
+const CONFIG     = { nome: window.__LOJA_JOEY ? 'Joey Pizza' : 'Cardápio', wpp:'', taxa:5, pedidoMinimo:0, horario:'', end:'', bairros:[], horarios:{}, aberto:true, modos:null, tempo_delivery:'40-60 min', tempo_retirada:'20-30 min', tempo_local:'15-20 min', destaque:null };
 let EMOJI_CAT  = {};  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
 let CAT_ORDER  = [];  // preenchido dinamicamente pela coleção 'categorias' do sistema-joey
 let _catOrdem  = [];  // ordem dinâmica do Firestore (config/catOrdem)
@@ -1257,16 +1305,16 @@ function proximoAbertura() {
     .map(t => ({ t, a: _hhmm(t.abre) }))
     .filter(x => x.a !== null && minAgora < x.a)
     .sort((x, y) => x.a - y.a)[0];
-  if (prox) return `Loja fechada · Abre hoje às ${_fmtH(prox.t.abre)}`;
+  if (prox) return `Fechado agora · abre hoje às ${_fmtH(prox.t.abre)}`;
   for (let d = 1; d <= 7; d++) {
     const dia = (hoje + d) % 7;
     const turnos = _turnosDoDia(horarios[dia]);
     if (!turnos.length) continue;
     const primeiro = turnos.slice().sort((a, b) => String(a.abre).localeCompare(String(b.abre)))[0];
-    if (d === 1) return `Loja fechada · Abre amanhã às ${_fmtH(primeiro.abre)}`;
-    return `Loja fechada · Abre ${DIAS[dia]} às ${_fmtH(primeiro.abre)}`;
+    if (d === 1) return `Fechado agora · abre amanhã às ${_fmtH(primeiro.abre)}`;
+    return `Fechado agora · abre ${DIAS[dia]} às ${_fmtH(primeiro.abre)}`;
   }
-  return 'Loja fechada no momento';
+  return 'Fechado agora';
 }
 
 function atualizarStatusLoja() {
@@ -1300,12 +1348,12 @@ function atualizarStatusLoja() {
       badge.style.background  = 'rgba(231,76,60,0.12)';
       badge.style.borderColor = 'rgba(231,76,60,0.3)';
       badge.style.color = '#e74c3c';
-      badge.innerHTML = '⛔ Fechado no momento';
+      badge.textContent = '⛔ ' + proximoAbertura();
     }
     if (banner) {
       banner.style.display = 'flex';
       const msg = document.getElementById('bannerHorario');
-      if (msg) msg.textContent = proximoAbertura();
+      if (msg) msg.textContent = 'Pode olhar o cardápio à vontade. Os pedidos voltam quando a loja abrir.';
     }
     if (bnavCart) { bnavCart.style.opacity = '0.45'; bnavCart.title = 'Loja fechada no momento'; }
   }
@@ -1401,6 +1449,9 @@ window.addEventListener('scroll', () => {
 // =================== RENDER PRODUTOS ===================
 function renderProducts() {
   const main = document.getElementById('mainContent');
+  if (!_receitasChegaram || !_statusChegou) return;
+  window.__cardapioOk = true;
+  if (!CARDAPIO.length) { main.innerHTML = '<div class="carregando">Nenhum produto disponível no momento.</div>'; return; }
 
   let destaqueHtml = '';
   if (CONFIG.destaque) {
@@ -3255,6 +3306,7 @@ var _ytReady      = false;
 var _ytPending    = false;
 var _ytUserPaused = sessionStorage.getItem('musicPaused') === '1';
 var _ytApiReady    = false;
+var _ytPedida      = false;
 var _ytConfigReady = false;
 var _ytInitDone    = false;
 var _ytShuffleAplicado = false; // setShuffle já aplicado à playlist carregada (uma vez)
@@ -3305,11 +3357,15 @@ function _resolveMusicList() {
   return (typeof pm === 'string' && pm.trim() !== '') ? pm.trim() : '';
 }
 
-// Cria o player só quando a API do YouTube E a config já chegaram (uma única vez).
+// Cria o player só quando a config já chegou E a loja tem playlist (uma única vez).
 function _maybeInitMusic() {
-  if (_ytInitDone || !_ytApiReady || !_ytConfigReady) return;
-  _ytInitDone = true;
+  if (_ytInitDone || !_ytConfigReady) return;
   var listId = _resolveMusicList();
+  if (listId && !_ytApiReady) {                    // tem música: só agora busca a API (o callback global chama de novo)
+    if (!_ytPedida) { _ytPedida = true; var sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(sc); }
+    return;
+  }
+  _ytInitDone = true;
   if (!listId) {                                   // sem música → esconde a barra, não cria player
     var bar = document.getElementById('musicBar');
     if (bar) bar.style.display = 'none';

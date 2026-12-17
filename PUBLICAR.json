@@ -1,9 +1,18 @@
 {
-  "mensagem": "Painel → Relatórios: 'Formas de pagamento' volta a mostrar (pix/débito/crédito/dinheiro/iFood em minúsculas)",
-  "valer": true,
+  "mensagem": "Conferência: cardapio.html da loja do cliente (publicado pelo PC em 17/12 às 19:24)",
+  "valer": false,
   "hosting": {
-    "arquivos": ["painel.html"],
-    "sites": ["pedidos-joey-painel", "pedidos-joey", "gestaojoey-painel", "sistema-joey"],
-    "noAr": { "painel.html": "e6e6a85c8a3a63397126e4b352f0b2d091c86839a7bde5baf9555582b5957eb2" }
+    "arquivos": [
+      "cardapio.html"
+    ],
+    "sites": [
+      "pedidos-joey-painel",
+      "pedidos-joey",
+      "gestaojoey-painel",
+      "sistema-joey"
+    ],
+    "noAr": {
+      "cardapio.html": "3a31f063ba0fbec1dbecb6da8d7e66c156d22ba24fcec63f018b479c66876521"
+    }
   }
 }
