@@ -14005,9 +14005,13 @@ function renderRelatorios() {
   const horasRange = Object.entries(horaMap).filter(([h]) => +h >= hMin && +h <= hMax);
 
   // ── Pagamentos ───────────────────────────────────────────────────
-  const pgLabels = ['PIX','Débito','Crédito','Dinheiro'];
-  const pgValores = pgLabels.map(pg => lista.filter(p => p.pagamento===pg).reduce((s,p)=>s+(p.total||0),0));
-  const pgQtds    = pgLabels.map(pg => lista.filter(p => p.pagamento===pg).length);
+  // O pedido grava 'pix'/'debito'/'credito'/'dinheiro'/'ifood' em minúsculas — a comparação exata com
+  // 'PIX'/'Débito'… nunca casava e o card dizia "Sem dados" (16/12/2026). Mesma régua do _pagKey do caixa.
+  const _pgNome = { Pix:'PIX', Debito:'Débito', Credito:'Crédito', Dinheiro:'Dinheiro', iFood:'iFood', Balcao:'Outros' };
+  const _pgDe = p => _pgNome[_pagKey(p.pagamento)] || 'Outros';
+  const pgLabels = ['PIX','Débito','Crédito','Dinheiro','iFood','Outros'];
+  const pgValores = pgLabels.map(pg => lista.filter(p => _pgDe(p)===pg).reduce((s,p)=>s+(Number(p.total)||0),0));
+  const pgQtds    = pgLabels.map(pg => lista.filter(p => _pgDe(p)===pg).length);
 
   // ── Produtos mais vendidos ───────────────────────────────────────
   const prodMap = {};

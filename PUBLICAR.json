@@ -1,9 +1,9 @@
 {
-  "mensagem": "Sistema Joey: 📷 ver a foto da nota de compra lida pela IA",
-  "valer": true,
+  "mensagem": "Painel → Relatórios: 'Formas de pagamento' volta a mostrar (pix/débito/crédito/dinheiro/iFood em minúsculas)",
+  "valer": false,
   "hosting": {
-    "arquivos": ["gestao-joey.html"],
-    "sites": ["sistema-joey", "pedidos-joey", "gestaojoey-painel", "pedidos-joey-painel"],
-    "noAr": { "gestao-joey.html": "8323d88a9abd001d059cfff7960790a27cd4e3c50cc0a4e829b3569a2d1f1997" }
+    "arquivos": ["painel.html"],
+    "sites": ["pedidos-joey-painel", "pedidos-joey", "gestaojoey-painel", "sistema-joey"],
+    "noAr": { "painel.html": "e6e6a85c8a3a63397126e4b352f0b2d091c86839a7bde5baf9555582b5957eb2" }
   }
 }
