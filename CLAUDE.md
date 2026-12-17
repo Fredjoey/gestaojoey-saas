@@ -4,6 +4,22 @@
 
 O Fred trabalha em duas máquinas (desktop e notebook). ANTES de qualquer leitura ou mudança, rodar git fetch e conferir se o branch local está sincronizado com o origin. Se estiver atrás, avisar o Fred e não começar o trabalho até resolver.
 
+## 🏪 Loja do cliente abre em rede ruim, com o nome dela — 🟢 NO AR desde 17/12/2026 19:24
+
+Cantinho do Zé (1º cliente em teste): "não estou conseguindo abrir". O `cardapio.html` carregava Firebase, YouTube e fontes
+na cabeça: um deles travado no celular = tela vazia para sempre; login anônimo travado = "Joey · Aberto agora" sem produto.
+- **Nada de terceiro pode segurar a tela**: fontes com `media="print" onload`, Firebase logo antes do script principal,
+  YouTube só quando a loja tem playlist (`_maybeInitMusic`). O cardápio abre em 4 s mesmo sem o login anônimo (`_iniciarDados`).
+- O 1º `<script>` da cabeça é ES5 e separado: armazenamento bloqueado, splash e o aviso "Tentar de novo" aos 15 s.
+- **Loja de cliente nunca mostra a Joey** (`window.__LOJA_JOEY`, classe `loja-cliente`): título, mural, splash e produtos de exemplo.
+- Estado inicial é "Carregando…"; aberto/fechado tem um texto só: "Fechado agora · abre amanhã às 11h".
+- **Raiz do gestaojoey-painel (`/`) → function `vitrine`** (gestaojoey-admin, `functions-vitrine/`, codebase `vitrine`): o HTML no ar com
+  título, og:* e capa da loja. A borda guarda 1 min por host; falha → 302 para `/cardapio.html`. ⚠️ Deploy de hosting sem esse
+  rewrite traz o "Joey" de volta à prévia: quem publicar pela branch `feat/99food` precisa trazer o `firebase.json` daqui.
+- `novo.html` (raiz da Joey) NÃO mudou. Teste: `node test/loja-cliente-abre.test.js`.
+- Antes → depois: gestaojoey-painel `533ed9d360484fe6` → `49e719e7d0849611`, pedidos-joey `f385b129a769e3dd` → `175760703f8e59aa`,
+  pedidos-joey-painel `b7a350af49388ea0` → `f7edc71b9e9cb46b`, sistema-joey `0d203f29134466f8` → `1a579cb65a45dd29`.
+
 ## 🚀 Publicação pelo GitHub Actions (desde 05/12/2026) — sem depender do PC do Fred
 
 Workflow `.github/workflows/publicar.yml` (branch `ci/publicar`). Dispara com **push na branch `deploy`**; o que
