@@ -1,6 +1,6 @@
 {
   "mensagem": "Painel → Relatórios: 'Formas de pagamento' volta a mostrar (pix/débito/crédito/dinheiro/iFood em minúsculas)",
-  "valer": false,
+  "valer": true,
   "hosting": {
     "arquivos": ["painel.html"],
     "sites": ["pedidos-joey-painel", "pedidos-joey", "gestaojoey-painel", "sistema-joey"],
