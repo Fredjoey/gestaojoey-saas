@@ -16,6 +16,10 @@ na cabeça: um deles travado no celular = tela vazia para sempre; login anônimo
 - **Raiz do gestaojoey-painel (`/`) → function `vitrine`** (gestaojoey-admin, `functions-vitrine/`, codebase `vitrine`): o HTML no ar com
   título, og:* e capa da loja. A borda guarda 1 min por host; falha → 302 para `/cardapio.html`. ⚠️ Deploy de hosting sem esse
   rewrite traz o "Joey" de volta à prévia: quem publicar pela branch `feat/99food` precisa trazer o `firebase.json` daqui.
+- **`/pedidos` também passa pela `vitrine`** (17/12/2026 ~21:50): a prévia do link do painel dizia "Joey – Painel"; agora "<Loja> – Painel de pedidos".
+  Só o `<title>`/og:* mudam, o resto do `painel.html` sai byte a byte; falha → 302 `/painel.html`. `/pedidos/**` segue estático.
+  gestaojoey-painel `49e719e7d0849611` → `114de09d8b367a7e` (só a regra; rollback: `firebase hosting:clone gestaojoey-painel@49e719e7d0849611 gestaojoey-painel:live --project gestaojoey`).
+  ⚠️ Esta regra está na branch `fix/pedidos-titulo` — levar para a `deploy` antes do próximo deploy de hosting. A aba do painel ainda vira "Joey — Painel" quando o JS do WhatsApp atualiza o título (`_wppAtualizarTitulo`) — só a aba, não a prévia.
 - `novo.html` (raiz da Joey) NÃO mudou. Teste: `node test/loja-cliente-abre.test.js`.
 - Antes → depois: gestaojoey-painel `533ed9d360484fe6` → `49e719e7d0849611`, pedidos-joey `f385b129a769e3dd` → `175760703f8e59aa`,
   pedidos-joey-painel `b7a350af49388ea0` → `f7edc71b9e9cb46b`, sistema-joey `0d203f29134466f8` → `1a579cb65a45dd29`.
